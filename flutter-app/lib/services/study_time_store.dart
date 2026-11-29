@@ -66,6 +66,17 @@ class StudyTimeStore {
     return (_decode(p.getString(_kDays))[day] as num?)?.toInt() ?? 0;
   }
 
+  /// Sabhi saved dinon ke seconds ({yyyy-MM-dd: seconds}).
+  static Future<Map<String, int>> allDaySeconds() async {
+    final p = await SharedPreferences.getInstance();
+    final m = _decode(p.getString(_kDays));
+    final out = <String, int>{};
+    m.forEach((k, v) {
+      if (v is num) out[k] = v.toInt();
+    });
+    return out;
+  }
+
   static Future<int> totalSeconds() async {
     final p = await SharedPreferences.getInstance();
     return p.getInt(_kTotal) ?? 0;
