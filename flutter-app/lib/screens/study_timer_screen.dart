@@ -26,8 +26,8 @@ class StudyTimerScreen extends StatefulWidget {
 }
 
 class _StudyTimerScreenState extends State<StudyTimerScreen> {
-  static const List<int> _focusOptions = [15, 25, 45, 60];
-  static const List<int> _breakOptions = [5, 10];
+  static const List<int> _focusOptions = [15, 20, 25, 30, 45, 60];
+  static const List<int> _breakOptions = [5, 10, 15];
   static const List<int> _goalOptions = [60, 120, 180, 240]; // minute
   static const List<String> _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

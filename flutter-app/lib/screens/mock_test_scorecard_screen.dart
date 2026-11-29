@@ -24,6 +24,7 @@ class MockTestScorecardScreen extends StatefulWidget {
   /// result sirf phone me jaata hai: revision schedule + Progress analysis. Rank /
   /// leaderboard / Mistake Notebook ki entries nahi badalti.
   final List<SavedQuestion>? revisionItems;
+  final List<int>? questionTimesSec;
 
   const MockTestScorecardScreen({
     super.key,
@@ -33,6 +34,7 @@ class MockTestScorecardScreen extends StatefulWidget {
     this.autoSubmitted = false,
     this.note,
     this.revisionItems,
+    this.questionTimesSec,
   });
 
   @override
@@ -178,6 +180,7 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
                 style: TextStyle(color: AppC.muted, fontSize: 11, height: 1.35),
               ),
             ),
+          _timeAnalysisCard(),
           const SizedBox(height: 12),
           ElevatedButton.icon(
             onPressed: _shareScore,
@@ -238,6 +241,60 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
         ],
       ),
       rank: _rankFuture,
+    );
+  }
+
+  Widget _timeAnalysisCard() {
+    final qt = widget.questionTimesSec;
+    if (qt == null || qt.length != widget.test.questions.length) return const SizedBox.shrink();
+    final rows = <_QTimeRow>[];
+    for (var i = 0; i < widget.test.questions.length; i++) {
+      final a = i < widget.answers.length ? widget.answers[i] : null;
+      final t = qt[i];
+      if (a != null || t > 0) {
+        rows.add(_QTimeRow(i + 1, t, a, a != null && a == widget.test.questions[i].correctIndex));
+      }
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final att = rows.where((r) => r.ans != null).toList();
+    final cor = att.where((r) => r.ok).toList();
+    final wrg = att.where((r) => !r.ok).toList();
+    int avgOf(List<_QTimeRow> list) => list.isEmpty ? 0 : (list.fold<int>(0, (s, r) => s + r.sec) / list.length).round();
+    final slowest = List<_QTimeRow>.from(rows)..sort((a, b) => b.sec.compareTo(a.sec));
+    final top3 = slowest.take(3).toList();
+    final tip = wrg.isNotEmpty && cor.isNotEmpty
+        ? (avgOf(wrg) > avgOf(cor)
+            ? 'Galat sawalon par zyada time laga — atke sawal chhodkar aage badhein. / अटके सवाल छोड़कर आगे बढ़ें।'
+            : 'Galat sawal jaldi mein hue — thoda ruk kar padhein. / थोड़ा रुककर पढ़ें।')
+        : '';
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppC.card2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('⏱ Time analysis / समय विश्लेषण', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13.5)),
+          const SizedBox(height: 6),
+          Text(
+            'Avg/question: ${avgOf(att)}s  •  Correct: ${avgOf(cor)}s  •  Wrong: ${avgOf(wrg)}s',
+            style: TextStyle(color: AppC.text70, fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Slowest: ${top3.map((r) => 'Q${r.num} ${r.sec}s ${r.ans == null ? '⏭' : (r.ok ? '✅' : '❌')}').join('  ·  ')}',
+            style: TextStyle(color: AppC.text, fontSize: 12.5),
+          ),
+          if (tip.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(tip, style: TextStyle(color: AppC.muted, fontSize: 11.5, height: 1.35)),
+          ],
+        ],
+      ),
     );
   }
 
@@ -428,4 +485,12 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
           style: TextStyle(color: textColor, fontSize: 13)),
     );
   }
+}
+
+class _QTimeRow {
+  final int num;
+  final int sec;
+  final int? ans;
+  final bool ok;
+  const _QTimeRow(this.num, this.sec, this.ans, this.ok);
 }

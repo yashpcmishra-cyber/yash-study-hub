@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import '../app_colors.dart';
+import 'analytics_screen.dart';
+import 'backup_screen.dart';
+import 'global_search_screen.dart';
+import 'mistake_book_screen.dart';
+import 'reading_mode_screen.dart';
+import 'study_heatmap_screen.dart';
+import 'study_timer_screen.dart';
+import 'vocab_revision_screen.dart';
+import 'weekly_planner_screen.dart';
+
+/// Web YSH PLUS ka "More Tools / और टूल्स" hub (saare 9 tools ek jagah).
+class YshToolsHubScreen extends StatelessWidget {
+  const YshToolsHubScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tools = <_ToolDef>[
+      _ToolDef('📈', 'Analytics / एनालिटिक्स', 'Mock test score, subject-wise accuracy, rank & percentile', () => const AnalyticsScreen()),
+      _ToolDef('🗓️', 'Weekly Planner / प्लानर', 'Din ke hisab se study plan, timer se auto-tick', () => const WeeklyPlannerScreen()),
+      _ToolDef('🍅', 'Pomodoro', '15–60 min focus timer, kisi bhi screen par chalta rahega', () => const StudyTimerScreen()),
+      _ToolDef('📕', 'Mistake Book / गलती नोटबुक', 'Galat sawal print ya PDF mein', () => const MistakeBookScreen()),
+      _ToolDef('🔤', 'Vocab Revision / वोकैब', 'Spaced repetition se words yaad karein', () => const VocabRevisionScreen()),
+      _ToolDef('🟩', 'Study Heatmap / हीटमैप', 'Pichle 35 din ki padhai', () => const StudyHeatmapScreen()),
+      _ToolDef('🔎', 'Search / खोजें', 'Batch, video, PDF, mock ya notes khojein', () => const GlobalSearchScreen()),
+      _ToolDef('🔆', 'Font & Reading Mode', 'Text size, Sepia aur Night mode', () => const ReadingModeScreen()),
+      _ToolDef('📁', 'Backup / बैकअप', 'Progress ki file export / import', () => const BackupScreen()),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('More Tools / और टूल्स')),
+      body: ListView.builder(
+        padding: const EdgeInsets.all(14),
+        itemCount: tools.length,
+        itemBuilder: (context, i) {
+          final t = tools[i];
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: AppC.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppC.line),
+            ),
+            child: ListTile(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => t.builder())),
+              leading: Text(t.emoji, style: const TextStyle(fontSize: 24)),
+              title: Text(t.title, style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 14)),
+              subtitle: Text(t.sub, style: TextStyle(color: AppC.muted, fontSize: 12)),
+              trailing: Icon(Icons.chevron_right, color: AppC.muted),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ToolDef {
+  final String emoji;
+  final String title;
+  final String sub;
+  final Widget Function() builder;
+  const _ToolDef(this.emoji, this.title, this.sub, this.builder);
+}

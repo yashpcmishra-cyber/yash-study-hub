@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,10 +33,14 @@ class MockTestAttemptScreen extends StatefulWidget {
 }
 
 class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
+  static const String _kResumePref = 'ysh_mock_resume';
+
   late final List<int?> _answers;
+  late final List<int> _qTimes;
   late final bool _timed;
   late final bool _hasHindi;
-  late final DateTime _startedAt;
+  late DateTime _startedAt;
+  DateTime _qEnteredAt = DateTime.now();
   final _fs = FirestoreService();
   final _identityController = TextEditingController();
   Timer? _ticker;
@@ -46,16 +51,135 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
   bool _landscape = false;
   int _secondsShown = 0; // timed: bacha hua time, untimed: beeta hua time
 
+  String get _resumeKey {
+    final buf = StringBuffer();
+    for (final q in widget.test.questions) {
+      final t = q.text;
+      buf.write(t.length > 40 ? t.substring(0, 40) : t);
+      buf.write('|');
+    }
+    buf.write(widget.test.title);
+    final s = buf.toString();
+    int h = 0;
+    for (var i = 0; i < s.length; i++) {
+      h = ((h * 31) + s.codeUnitAt(i)) & 0x7FFFFFFF;
+    }
+    return '${h}_${widget.test.questions.length}';
+  }
+
+  void _flushQTime() {
+    if (_submitting || _qTimes.isEmpty) return;
+    final now = DateTime.now();
+    final sec = now.difference(_qEnteredAt).inSeconds.clamp(0, 300).toInt();
+    if (_index >= 0 && _index < _qTimes.length) {
+      _qTimes[_index] = _qTimes[_index] + sec;
+    }
+    _qEnteredAt = now;
+  }
+
+  Future<void> _saveResume() async {
+    if (_submitting || widget.revisionItems != null || widget.test.questions.isEmpty) return;
+    _flushQTime();
+    try {
+      final p = await SharedPreferences.getInstance();
+      final payload = <String, dynamic>{
+        'k': _resumeKey,
+        'ans': _answers,
+        'i': _index,
+        'el': DateTime.now().difference(_startedAt).inMilliseconds,
+        'qt': _qTimes,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      };
+      await p.setString(_kResumePref, jsonEncode(payload));
+    } catch (_) {}
+  }
+
+  Future<void> _clearResume() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove(_kResumePref);
+    } catch (_) {}
+  }
+
+  Future<void> _checkResume() async {
+    if (widget.revisionItems != null || widget.test.questions.isEmpty) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_kResumePref);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      if (decoded['k'] != _resumeKey) return;
+      final at = (decoded['at'] is num) ? (decoded['at'] as num).toInt() : 0;
+      if (DateTime.now().millisecondsSinceEpoch - at >= 21600000) return; // 6 hours
+      final savedAns = decoded['ans'];
+      if (savedAns is! List || savedAns.length != widget.test.questions.length) return;
+      if (!mounted) return;
+      final resume = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dc) => AlertDialog(
+          backgroundColor: AppC.card,
+          title: Text('Resume test?', style: TextStyle(color: AppC.text)),
+          content: Text(
+            'Aapka adhura test mila: ${widget.test.title}
+Wahin se resume karein? / जहाँ छोड़ा था वहीं से शुरू करें?',
+            style: TextStyle(color: AppC.muted),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Start Fresh')),
+            ElevatedButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Resume')),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (resume == true) {
+        final elMs = (decoded['el'] is num) ? (decoded['el'] as num).toInt() : 0;
+        final savedIdx = (decoded['i'] is num) ? (decoded['i'] as num).toInt() : 0;
+        final savedQt = decoded['qt'];
+        setState(() {
+          for (var idx = 0; idx < _answers.length; idx++) {
+            final v = savedAns[idx];
+            _answers[idx] = v is num ? v.toInt() : null;
+          }
+          if (savedQt is List && savedQt.length == _qTimes.length) {
+            for (var idx = 0; idx < _qTimes.length; idx++) {
+              final v = savedQt[idx];
+              _qTimes[idx] = v is num ? v.toInt() : 0;
+            }
+          }
+          _index = savedIdx.clamp(0, widget.test.questions.length - 1).toInt();
+          _startedAt = DateTime.now().subtract(Duration(milliseconds: elMs.clamp(0, 86400000).toInt()));
+          _qEnteredAt = DateTime.now();
+          _secondsShown = _timed ? (widget.test.durationMinutes * 60 - _elapsed).clamp(0, widget.test.durationMinutes * 60).toInt() : _elapsed;
+        });
+      } else {
+        await _clearResume();
+      }
+    } catch (_) {}
+  }
+
+  void _jumpTo(int nextIdx) {
+    _flushQTime();
+    setState(() => _index = nextIdx);
+    _saveResume();
+  }
+
   @override
   void initState() {
     super.initState();
     Future.microtask(() => spaceBackgroundPause.value++);
     _answers = List<int?>.filled(widget.test.questions.length, null);
+    _qTimes = List<int>.filled(widget.test.questions.length, 0);
     _timed = widget.test.durationMinutes > 0;
     _hasHindi = mockHasHindi(widget.test);
     _startedAt = DateTime.now();
+    _qEnteredAt = DateTime.now();
     _secondsShown = _timed ? widget.test.durationMinutes * 60 : 0;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkResume();
+    });
   }
 
   @override
@@ -116,8 +240,9 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
       ),
     );
     if (leave == true && mounted) {
+      await _saveResume();
       _ticker?.cancel();
-      Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop();
     }
   }
 
@@ -147,7 +272,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
                       return GestureDetector(
                         onTap: () {
                           Navigator.pop(sheetContext);
-                          setState(() => _index = i);
+                          _jumpTo(i);
                         },
                         child: Container(
                           width: 42,
@@ -228,7 +353,9 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
       setState(() => _submitting = true);
     }
 
+    _flushQTime();
     _ticker?.cancel();
+    await _clearResume();
     final r = MockResult.compute(widget.test, _answers);
     var timeTaken = _elapsed;
     if (_timed && timeTaken > widget.test.durationMinutes * 60) timeTaken = widget.test.durationMinutes * 60;
@@ -281,6 +408,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
         autoSubmitted: auto,
         note: note,
         revisionItems: widget.revisionItems,
+        questionTimesSec: List<int>.from(_qTimes),
       ),
     ));
   }
@@ -289,7 +417,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
     if (_index >= widget.test.questions.length - 1) {
       _submit();
     } else {
-      setState(() => _index++);
+      _jumpTo(_index + 1);
     }
   }
 
@@ -573,7 +701,10 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? 6 : 10),
       child: GestureDetector(
-        onTap: () => setState(() => _answers[_index] = oi),
+        onTap: () {
+          setState(() => _answers[_index] = oi);
+          _saveResume();
+        },
         child: Container(
           width: double.infinity,
           padding: EdgeInsets.all(compact ? 8 : 12),
@@ -625,7 +756,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(padding: pad, minimumSize: minSize, tapTargetSize: tap),
-                onPressed: _index > 0 ? () => setState(() => _index--) : null,
+                onPressed: _index > 0 ? () => _jumpTo(_index - 1) : null,
                 child: const Text('Previous'),
               ),
             ),
@@ -633,7 +764,12 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(padding: pad, minimumSize: minSize, tapTargetSize: tap),
-                onPressed: _answers[_index] != null ? () => setState(() => _answers[_index] = null) : null,
+                onPressed: _answers[_index] != null
+                    ? () {
+                        setState(() => _answers[_index] = null);
+                        _saveResume();
+                      }
+                    : null,
                 child: const Text('Clear'),
               ),
             ),

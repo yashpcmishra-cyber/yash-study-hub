@@ -29,7 +29,8 @@ import '../widgets/more_tools_card.dart';
 import '../widgets/downloads_card.dart';
 import 'pdf_library_screen.dart';
 import 'free_mcqs_screen.dart';
-import 'news_screen.dart';
+import 'video_classes_screen.dart';
+import 'ysh_tools_hub_screen.dart';
 import 'current_affairs_screen.dart';
 import 'batches_screen.dart';
 import 'mock_tests_screen.dart';
@@ -73,9 +74,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _studentName = ''; // for the "Hello! Welcome ..." line
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
 
-  void _initStreams() {
+  void _initStreams({bool force = false}) {
     _cfgStream = _fs.streamAppConfig();
-    _bannersStream = _fs.streamBanners(cache: true);
+    _bannersStream = _fs.streamBanners(cache: true, force: force);
     _latestVideosStream = _fs.streamLatestVideos();
     _fallbackVideosStreamCache = null; // created lazily, see _fallbackVideosStream
     _updatesStream = _fs.streamContentUpdates();
@@ -193,12 +194,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ContentSeenStore.markSeen(key, u.forKey(key));
   }
 
-  // Bottom/side menu: opening the PDF tab also counts as "PDF Library opened".
+  // Bottom/side menu: opening Videos or PDF tab also marks it as seen.
   void _goTab(int i) {
+    if (i == 1) _seenGrid('videos');
     if (i == 2) _seenGrid('pdfs');
     setState(() => _tab = i);
     // Analytics: bottom tabs bhi 'screens' ki ginti mein aate hain.
-    const tabNames = ['HomeTab', 'NewsTab', 'PdfLibraryTab', 'CurrentAffairsTab', 'ProfileTab'];
+    const tabNames = ['HomeTab', 'VideosTab', 'PdfLibraryTab', 'CurrentAffairsTab', 'ProfileTab'];
     if (i >= 0 && i < tabNames.length) AppMonitor.screen(tabNames[i]);
   }
 
@@ -216,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final landscape = mq.width > mq.height;
     final screens = [
       _buildHomeBody(),
-      const NewsScreen(categories: ['banking', 'ssc', 'up_state', 'sports', 'technology', 'space', 'defence'], title: 'News'),
+      const VideoClassesScreen(),
       const PdfLibraryScreen(),
       const CurrentAffairsScreen(),
       const ProfileScreen(),
@@ -310,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 final free = box.maxHeight - headerH - bannerH - socialH - 14 /* grid top gap */ - gap - 8 /* bottom */;
                 final cellH = (free / 3).clamp(72.0, 96.0).toDouble(); // chhote blocks (3 rows)
 
-                final isLight = AppTheme.isLight;
+                final isLight = AppTheme.effectiveLight;
                 // Header (logo, naam, theme switch, bell). Dark: list ke saath scroll hota hai.
                 // Light: upar navy patti ban kar fixed rehta hai.
                 final Widget header = Padding(
@@ -396,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
                 final Widget homeList = RefreshIndicator(
                   onRefresh: () async {
-                    setState(_initStreams);
+                    setState(() => _initStreams(force: true));
                     await Future<void>.delayed(const Duration(milliseconds: 600));
                   },
                   child: ListView(
@@ -519,6 +521,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: DownloadsHomeCard(onOpenLibrary: () => _goTab(2)),
                       ),
 
+                      // Web YSH PLUS More Tools hub card
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0),
+                        child: DepthCard(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const YshToolsHubScreen()),
+                          ),
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: AppC.navy,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Text('🧰', style: TextStyle(fontSize: 22)),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'More Tools / और टूल्स',
+                                        style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Analytics, Planner, Pomodoro, Mistake Book…',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: AppC.muted, fontSize: 11.5),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(Icons.chevron_right, color: AppC.muted),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
                       // Social banner — auto-rotates between Telegram/WhatsApp/YouTube/Instagram/Facebook every 3s
                       Padding(
                         padding: const EdgeInsets.fromLTRB(14, 14, 14, 0), // Downloads card se gap
@@ -541,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (!isLight) return homeList;
                 return Column(
                   children: [
-                    Container(width: double.infinity, color: AppC.navy, child: header),
+                    Container(width: double.infinity, color: AppC.appBar, child: header),
                     Expanded(child: homeList),
                   ],
                 );

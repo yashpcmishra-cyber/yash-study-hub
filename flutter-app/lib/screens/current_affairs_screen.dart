@@ -1,77 +1,23 @@
 import 'package:flutter/material.dart';
+import '../app_colors.dart';
 import '../models/models.dart';
 import '../services/admin_session.dart';
+import '../services/ca_image_service.dart';
 import '../services/firestore_service.dart';
 import '../utils/open_link.dart';
 import '../widgets/depth_card.dart';
+import '../widgets/net_image.dart';
 import '../widgets/state_views.dart';
-import 'news_screen.dart';
 
-import '../app_colors.dart';
-
-/// C.Affairs tab: upar "Daily One-Liners" aur "News" ke beech badlav.
-class CurrentAffairsScreen extends StatefulWidget {
+/// C.Affairs tab: Daily One-Liners (News tab Web ki tarah hata diya gaya hai).
+class CurrentAffairsScreen extends StatelessWidget {
   const CurrentAffairsScreen({super.key});
-
-  @override
-  State<CurrentAffairsScreen> createState() => _CurrentAffairsScreenState();
-}
-
-class _CurrentAffairsScreenState extends State<CurrentAffairsScreen> {
-  int _mode = 0;
-
-  Widget _modeButton(int index, String label) {
-    final on = _mode == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _mode = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? AppC.gold : AppC.cardA60,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(color: on ? AppC.onGold : AppC.text, fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Current Affairs')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: Row(
-              children: [
-                _modeButton(0, 'Daily One-Liners'),
-                const SizedBox(width: 8),
-                _modeButton(1, 'News'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: IndexedStack(
-              index: _mode,
-              children: const [
-                DailyCaView(),
-                NewsScreen(
-                  categories: ['national', 'hindi_news', 'hindi_ca'],
-                  title: 'Current Affairs',
-                  showAppBar: false,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: const DailyCaView(),
     );
   }
 }
@@ -89,6 +35,7 @@ class _DailyCaViewState extends State<DailyCaView> {
   int _dayIndex = 0;
   String _topic = 'all';
   String _lang = 'both'; // both | hi | en
+  bool _picsOn = true;
   late Stream<List<DailyCAModel>> _stream;
   bool _fallbackTried = false;
   String? _note;
@@ -102,6 +49,18 @@ class _DailyCaViewState extends State<DailyCaView> {
     final ist = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
     _days = List<DateTime>.generate(7, (i) => ist.subtract(Duration(days: i)));
     _stream = _fs.streamDailyCA(_keyOf(_days[0]));
+    _loadPicsPref();
+  }
+
+  Future<void> _loadPicsPref() async {
+    final on = await CaImageService.isEnabled();
+    if (mounted && on != _picsOn) setState(() => _picsOn = on);
+  }
+
+  Future<void> _togglePics() async {
+    final next = !_picsOn;
+    setState(() => _picsOn = next);
+    await CaImageService.setEnabled(next);
   }
 
   static String _keyOf(DateTime d) =>
@@ -220,7 +179,7 @@ class _DailyCaViewState extends State<DailyCaView> {
                       ? InkWell(
                           onTap: () => _confirmDelete(item),
                           child: Padding(
-                            padding: EdgeInsets.all(4),
+                            padding: const EdgeInsets.all(4),
                             child: Icon(Icons.delete_outline, color: AppC.red, size: 20),
                           ),
                         )
@@ -229,13 +188,26 @@ class _DailyCaViewState extends State<DailyCaView> {
               ],
             ),
             const SizedBox(height: 6),
-            if (showEn) Text(item.en, style: TextStyle(color: AppC.text, fontSize: 14, height: 1.4)),
-            if (showEn && showHi)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Divider(height: 1, color: AppC.glass22),
-              ),
-            if (showHi) Text(item.hi, style: TextStyle(color: AppC.textSoft2, fontSize: 14, height: 1.5)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (showEn) Text(item.en, style: TextStyle(color: AppC.text, fontSize: 14, height: 1.4)),
+                      if (showEn && showHi)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Divider(height: 1, color: AppC.glass22),
+                        ),
+                      if (showHi) Text(item.hi, style: TextStyle(color: AppC.textSoft2, fontSize: 14, height: 1.5)),
+                    ],
+                  ),
+                ),
+                if (_picsOn) _CaThumb(item: item),
+              ],
+            ),
             const SizedBox(height: 8),
             GestureDetector(
               onTap: item.link.isEmpty ? null : () => openExternalLink(context, item.link),
@@ -265,12 +237,16 @@ class _DailyCaViewState extends State<DailyCaView> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
-          child: Row(
-            children: [
-              _chip('Both', _lang == 'both', () => setState(() => _lang = 'both')),
-              _chip('\u0939\u093F\u0902\u0926\u0940', _lang == 'hi', () => setState(() => _lang = 'hi')),
-              _chip('English', _lang == 'en', () => setState(() => _lang = 'en')),
-            ],
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _chip('Both', _lang == 'both', () => setState(() => _lang = 'both')),
+                _chip('\u0939\u093F\u0902\u0926\u0940', _lang == 'hi', () => setState(() => _lang = 'hi')),
+                _chip('English', _lang == 'en', () => setState(() => _lang = 'en')),
+                _chip('🖼️ Pictures', _picsOn, _togglePics),
+              ],
+            ),
           ),
         ),
         if (_note != null)
@@ -331,6 +307,67 @@ class _DailyCaViewState extends State<DailyCaView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CaThumb extends StatefulWidget {
+  final DailyCAModel item;
+  const _CaThumb({required this.item});
+
+  @override
+  State<_CaThumb> createState() => _CaThumbState();
+}
+
+class _CaThumbState extends State<_CaThumb> {
+  String _url = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CaThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id || oldWidget.item.en != widget.item.en) {
+      _url = '';
+      _resolve();
+    }
+  }
+
+  Future<void> _resolve() async {
+    final own = widget.item.imageUrl.trim();
+    if (own.startsWith('https://')) {
+      if (mounted) setState(() => _url = own);
+      return;
+    }
+    final cand = CaImageService.candidateFor(widget.item.en);
+    if (cand.isEmpty) return;
+    final fetched = await CaImageService.fetchThumbnail(cand);
+    if (mounted && fetched.startsWith('https://')) {
+      setState(() => _url = fetched);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_url.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SafeNetImage(
+          url: _url,
+          width: 84,
+          height: 84,
+          fit: BoxFit.cover,
+          cacheWidth: 252,
+          placeholder: (_) => Container(width: 84, height: 84, color: AppC.card2),
+          error: (_) => const SizedBox.shrink(),
+        ),
+      ),
     );
   }
 }
