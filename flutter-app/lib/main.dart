@@ -169,35 +169,35 @@ class YashStudyHubApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // Theme badalte hi (Dark <-> Light) MaterialApp naye ThemeData ke saath
     // dobara banta hai. Baaki widgets AppTheme.toggle() khud redraw karwata hai.
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppTheme.light,
-      builder: (context, isLight, _) => _buildApp(isLight),
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTheme.light, AppTheme.readMode, AppTheme.fontPercent]),
+      builder: (context, _) => _buildApp(AppTheme.effectiveLight, AppTheme.fontPercent.value / 100.0),
     );
   }
 
-  Widget _buildApp(bool isLight) {
+  Widget _buildApp(bool isLight, double fontScale) {
     const gold = Color(0xFFFFFF29);
     const bg = Color(0xFF050B24);
-    // Status bar ke icons dono theme me safed (Dark me gehra bg, Light me navy patti).
+    // Status bar ke icons dono theme me safed (Dark/Night me gehra bg, Light/Sepia me colored patti).
     final overlay = SystemUiOverlayStyle(
-      statusBarColor: isLight ? AppC.navy : Colors.transparent,
+      statusBarColor: isLight ? AppC.appBar : Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
     );
     final ColorScheme scheme = isLight
         ? ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1A3BCC),
+            seedColor: AppC.accent,
             brightness: Brightness.light,
-            primary: const Color(0xFF1A3BCC),
+            primary: AppC.accent,
             onPrimary: Colors.white,
-            surface: Colors.white,
-            onSurface: const Color(0xFF0B1240),
+            surface: AppC.bg,
+            onSurface: AppC.text,
           )
         : ColorScheme.fromSeed(
             seedColor: gold,
             brightness: Brightness.dark,
-            primary: gold,
-            surface: const Color(0xFF081136),
+            primary: AppC.accent,
+            surface: AppC.card,
           );
     return MaterialApp(
       title: 'Yash Study Hub',
@@ -208,10 +208,14 @@ class YashStudyHubApp extends StatelessWidget {
       // Space background poori app ke peeche (taare, chaand, asteroids).
       // Screens ka background transparent hai, isliye ye sab par dikhta hai.
       // Light theme me ye saaf safed background ban jaata hai.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlay,
-        child: LandscapeFrame(
-          child: Stack(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(fontScale),
+        ),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay,
+          child: LandscapeFrame(
+            child: Stack(
             fit: StackFit.expand,
             children: [
               const SpaceBackground(),
@@ -223,6 +227,7 @@ class YashStudyHubApp extends StatelessWidget {
               const StudyTimerMiniBar(),
             ],
           ),
+        ),
         ),
       ),
       theme: ThemeData(
@@ -280,13 +285,13 @@ class _TopBarStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    if (!AppTheme.isLight || top <= 0) return const SizedBox.shrink();
+    if (!AppTheme.effectiveLight || top <= 0) return const SizedBox.shrink();
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
       height: top,
-      child: IgnorePointer(child: ColoredBox(color: AppC.navy)),
+      child: IgnorePointer(child: ColoredBox(color: AppC.appBar)),
     );
   }
 }
