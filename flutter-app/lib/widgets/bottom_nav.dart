@@ -53,7 +53,7 @@ class YshBottomNav extends StatelessWidget {
           child: Row(
             children: [
               _item(Icons.home, 'Home', 0),
-              _item(Icons.newspaper, 'News', 1),
+              _item(Icons.play_circle_outline, 'Videos', 1),
               _item(Icons.picture_as_pdf, 'PDFs', 2),
               _item(Icons.account_balance, 'C.Affairs', 3),
               _item(Icons.person, 'Profile', 4),
@@ -101,7 +101,7 @@ class YshSideNav extends StatelessWidget {
         child: Column(
           children: [
             _item(Icons.home, 'Home', 0),
-            _item(Icons.newspaper, 'News', 1),
+            _item(Icons.play_circle_outline, 'Videos', 1),
             _item(Icons.picture_as_pdf, 'PDFs', 2),
             _item(Icons.account_balance, 'C.Affairs', 3),
             _item(Icons.person, 'Profile', 4),

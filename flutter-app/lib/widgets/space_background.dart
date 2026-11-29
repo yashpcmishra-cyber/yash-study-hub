@@ -45,7 +45,7 @@ class _SpaceBackgroundState extends State<SpaceBackground> with SingleTickerProv
   }
 
   void _syncMute() {
-    _ticker.muted = AppTheme.isLight || _reduceMotion || spaceBackgroundPause.value > 0;
+    _ticker.muted = !AppTheme.isNormal || AppTheme.isLight || _reduceMotion || spaceBackgroundPause.value > 0;
   }
 
   void _onTick(Duration elapsed) {
@@ -65,10 +65,10 @@ class _SpaceBackgroundState extends State<SpaceBackground> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    // Light theme: saaf safed background, taare/asteroids band (battery bhi bachti hai).
-    final light = AppTheme.isLight;
-    _ticker.muted = light || _reduceMotion || spaceBackgroundPause.value > 0;
-    if (light) {
+    // Light theme ya Sepia/Night reading mode: solid background, taare/asteroids band.
+    final solid = !AppTheme.isNormal || AppTheme.isLight;
+    _ticker.muted = solid || _reduceMotion || spaceBackgroundPause.value > 0;
+    if (solid) {
       return IgnorePointer(child: ColoredBox(color: AppC.bg));
     }
     return IgnorePointer(
