@@ -122,8 +122,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
           backgroundColor: AppC.card,
           title: Text('Resume test?', style: TextStyle(color: AppC.text)),
           content: Text(
-            'Aapka adhura test mila: ${widget.test.title}
-Wahin se resume karein? / जहाँ छोड़ा था वहीं से शुरू करें?',
+            'Aapka adhura test mila: ${widget.test.title}\nWahin se resume karein? / जहाँ छोड़ा था वहीं से शुरू करें?',
             style: TextStyle(color: AppC.muted),
           ),
           actions: [
