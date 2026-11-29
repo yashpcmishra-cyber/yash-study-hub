@@ -338,6 +338,7 @@ class DailyCAModel {
   final String source;
   final String link;
   final int sortKey;
+  final String imageUrl;
 
   DailyCAModel({
     required this.id,
@@ -348,6 +349,7 @@ class DailyCAModel {
     required this.source,
     required this.link,
     required this.sortKey,
+    this.imageUrl = '',
   });
 
   factory DailyCAModel.fromMap(String date, Map<String, dynamic> m) => DailyCAModel(
@@ -359,6 +361,7 @@ class DailyCAModel {
         source: (m['source'] ?? 'PIB').toString(),
         link: (m['link'] ?? '').toString(),
         sortKey: m['sortKey'] is num ? (m['sortKey'] as num).toInt() : 0,
+        imageUrl: (m['image'] ?? m['imageUrl'] ?? m['img'] ?? m['thumb'] ?? '').toString(),
       );
 }
 
