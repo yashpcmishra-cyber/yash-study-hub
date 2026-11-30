@@ -21,11 +21,8 @@ import '../widgets/depth_card.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
 import '../widgets/study_corner_card.dart';
-import '../widgets/study_tools_card.dart';
-import '../widgets/smart_study_card.dart';
-import '../widgets/exam_boost_card.dart';
 import '../widgets/daily_gyan_card.dart';
-import '../widgets/more_tools_card.dart';
+import 'home_grids_hub_screen.dart';
 import '../widgets/downloads_card.dart';
 import 'pdf_library_screen.dart';
 import 'free_mcqs_screen.dart';
@@ -603,35 +600,82 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  // The Home sections under the social banner, in the order the admin chose.
-  // The order lives in appConfig/main, which Home already streams (0 extra reads).
+  // The Home sections under the social banner, in the exact order set in
+  // Admin > Branding > Home sections order (Smart Study, Study Tools,
+  // Word of the Day, YouTube Videos).
   List<Widget> _orderedSections(AppConfigModel cfg) {
     const sidePad = 14.0;
     Widget card(Widget w) => Padding(padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0), child: w);
+    bool isGrid(String k) => k == 'smart_study' || k == 'study_tools';
+    final ord = cfg.homeOrder;
     final out = <Widget>[];
-    for (final id in cfg.homeOrder) {
-      switch (id) {
-        case 'study_tools': // Flashcards, Badges (data on the phone)
-          out.add(card(const StudyToolsCard()));
-          break;
-        case 'smart_study': // Today's Plan, Speed Maths, Syllabus Tracker, Weekly Report
-          out.add(card(const SmartStudyCard()));
-          break;
-        case 'exam_boost': // Remote Config 'feature_exam_boost' = false hides it
-          if (RemoteFlags.on('feature_exam_boost')) out.add(card(const ExamBoostCard()));
-          break;
-        case 'more_tools': // My Notes, Important Days, Cloud Backup
-          out.add(card(const MoreToolsCard()));
-          break;
-        case 'daily_gyan': // Word of the Day + GK fact (bundled in the app)
-          out.add(card(const DailyGyanCard()));
-          break;
-        case 'youtube':
-          out.addAll(_youtubeSection(cfg));
-          break;
+    for (var i = 0; i < ord.length; i++) {
+      final id = ord[i];
+      if (isGrid(id) && i + 1 < ord.length && isGrid(ord[i + 1])) {
+        out.add(card(Row(
+          children: [
+            Expanded(child: _gridHubTile(id)),
+            const SizedBox(width: 10),
+            Expanded(child: _gridHubTile(ord[i + 1])),
+          ],
+        )));
+        i++;
+      } else if (isGrid(id)) {
+        out.add(card(_gridHubTile(id)));
+      } else if (id == 'daily_gyan') {
+        out.add(card(const DailyGyanCard()));
+      } else if (id == 'youtube') {
+        out.addAll(_youtubeSection(cfg));
       }
     }
     return out;
+  }
+
+  Widget _gridHubTile(String id) {
+    final isSmart = id == 'smart_study';
+    final emoji = isSmart ? '🚀' : '🛠️';
+    final title = isSmart ? 'Smart Study' : 'Study Tools';
+    final sub = isSmart ? 'Plan, Maths, Syllabus, GK, Drill…' : 'Timer, Badges, Notes, Calculators…';
+    return DepthCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => isSmart ? const SmartStudyHubScreen() : const StudyToolsHubScreen(),
+        ),
+      ),
+      margin: EdgeInsets.zero,
+      pressScale: 0.95,
+      pressBrighten: 0.06,
+      color: AppC.tile,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 24)),
+                const Spacer(),
+                Icon(Icons.chevron_right, color: AppC.muted, size: 18),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13.5),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              sub,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppC.muted, fontSize: 11, height: 1.3),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // YouTube auto-fetch section (header + horizontal video strip).
