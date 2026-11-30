@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import '../services/remote_flags.dart';
 import '../services/firestore_service.dart';
 import '../services/queries_service.dart';
 import '../services/query_seen_store.dart';
+import '../services/recent_store.dart';
 import '../services/study_store.dart';
 import '../models/models.dart';
 import '../models/query_model.dart';
@@ -22,8 +25,14 @@ import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
 import '../widgets/study_corner_card.dart';
 import '../widgets/daily_gyan_card.dart';
+import 'downloads_screen.dart';
 import 'home_grids_hub_screen.dart';
-import '../widgets/downloads_card.dart';
+import 'mistake_book_screen.dart';
+import 'mock_test_attempt_screen.dart';
+import 'pdf_viewer_screen.dart';
+import 'pocket_formulas_screen.dart';
+import 'video_player_screen.dart';
+
 import 'pdf_library_screen.dart';
 import 'free_mcqs_screen.dart';
 import 'video_classes_screen.dart';
@@ -70,6 +79,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ContentUpdates? _updates; // latest values (null until loaded from Firebase)
   String _studentName = ''; // for the "Hello! Welcome ..." line
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
+  Map<String, dynamic>? _resumeData;
+  List<RecentItem> _recentItems = const <RecentItem>[];
 
   void _initStreams({bool force = false}) {
     _cfgStream = _fs.streamAppConfig();
@@ -115,6 +126,73 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _loadResumeAndRecent() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString('ysh_mock_resume');
+      Map<String, dynamic>? res;
+      if (raw != null && raw.isNotEmpty) {
+        final d = jsonDecode(raw);
+        if (d is Map) {
+          final at = (d['at'] is num) ? (d['at'] as num).toInt() : 0;
+          if (DateTime.now().millisecondsSinceEpoch - at < 21600000 && d['test'] is Map) {
+            res = Map<String, dynamic>.from(d);
+          }
+        }
+      }
+      final rec = await RecentStore.all();
+      if (!mounted) return;
+      setState(() {
+        _resumeData = res;
+        _recentItems = rec;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _dismissResume() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove('ysh_mock_resume');
+    } catch (_) {}
+    if (mounted) setState(() => _resumeData = null);
+  }
+
+  Future<void> _openResumeTest() async {
+    final r = _resumeData;
+    if (r == null || r['test'] is! Map) return;
+    final id = (r['id'] ?? '').toString();
+    final test = MockTestModel.fromMap(id, Map<String, dynamic>.from(r['test'] as Map));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MockTestAttemptScreen(test: test)));
+    _loadResumeAndRecent();
+  }
+
+  Future<void> _openRecent(RecentItem item) async {
+    if (item.kind == 'video') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => VideoPlayerScreen(youtubeUrl: item.urlOrId, title: item.title),
+      ));
+    } else if (item.kind == 'pdf') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PdfViewerScreen(
+          title: item.title,
+          viewUrl: item.urlOrId,
+          originalUrl: item.extraUrl.isNotEmpty ? item.extraUrl : item.urlOrId,
+        ),
+      ));
+    } else if (item.kind == 'mock') {
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('mockTests')
+            .doc(item.urlOrId)
+            .get()
+            .timeout(const Duration(seconds: 5));
+        if (!mounted || !snap.exists || snap.data() == null) return;
+        final test = MockTestModel.fromMap(snap.id, snap.data()!);
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MockTestAttemptScreen(test: test)));
+      } catch (_) {}
+    }
+  }
+
   Future<void> _loadQuizDone() async {
     try {
       final q = await StudyStore.quizDone();
@@ -145,6 +223,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     _loadStudentName();
     _loadQuizDone();
+    _loadResumeAndRecent();
+    RecentStore.changes.addListener(_loadResumeAndRecent);
     final pingUid = FirebaseAuth.instance.currentUser?.uid;
     if (pingUid != null) _fs.pingAppActive(pingUid); // Admin > Stats: "opened today" (once a day)
     WidgetsBinding.instance.addObserver(this);
@@ -166,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ContentSeenStore.seen.removeListener(_onSeenChanged);
     RemoteFlags.changes.removeListener(_onSeenChanged);
     StudyStore.changes.removeListener(_loadQuizDone);
+    RecentStore.changes.removeListener(_loadResumeAndRecent);
     super.dispose();
   }
 
@@ -427,161 +508,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           child: BannerCarousel(banners: banners, onOpenBatch: _openBatchFromBanner),
                         ),
 
-                      // 3 x 2 quick access grid
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(sidePad, 14, sidePad, 0),
-                        child: GridView.count(
-                          crossAxisCount: 3,
-                          clipBehavior: Clip.none, // taaki bahar ka glow kate nahi
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          crossAxisSpacing: gap,
-                          mainAxisSpacing: gap,
-                          childAspectRatio: cellW / cellH,
-                          children: [
-                            if (RemoteFlags.on('feature_mock_tests'))
-                            _quickAccessCard(
-                              '📝',
-                              'Mock Tests',
-                              () {
-                                _seenGrid('mocks');
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MockTestsScreen()));
-                              },
-                              dot: ContentSeenStore.unread('mocks', upd?.mocks),
-                            ),
-                            if (RemoteFlags.on('feature_pdf_library'))
-                            _quickAccessCard(
-                              '📚',
-                              'PDF Library',
-                              () => _goTab(2),
-                              dot: ContentSeenStore.unread('pdfs', upd?.pdfs),
-                            ),
-                            if (RemoteFlags.on('feature_free_mcqs'))
-                            _quickAccessCard(
-                              '\u{2705}',
-                              'Free MCQs',
-                              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FreeMcqsScreen())),
-                            ),
-                            if (RemoteFlags.on('feature_batches'))
-                            _quickAccessCard(
-                              '🎓',
-                              'Paid Batches',
-                              () {
-                                _seenGrid('batches');
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BatchesScreen()));
-                              },
-                              dot: ContentSeenStore.unread('batches', upd?.batches),
-                            ),
-                            _quickAccessCard('📖', 'My Course', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCourseScreen()))),
-                            StreamBuilder<List<QueryModel>>(
-                              stream: _myQueriesStream,
-                              builder: (context, qSnap) => _quickAccessCard(
-                                '💬',
-                                'Queries',
-                                () async {
-                                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QueriesScreen()));
-                                  _loadSeen(); // the student has now seen the replies
-                                },
-                                dot: QuerySeenStore.hasUnread(qSnap.data ?? const <QueryModel>[], _seenReplies),
-                              ),
-                            ),
-                            if (RemoteFlags.on('feature_daily_quiz'))
-                            _quickAccessCard(
-                              '\u{1F9E0}',
-                              'Daily Quiz',
-                              () async {
-                                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyQuizScreen()));
-                                _loadQuizDone();
-                              },
-                              dot: !_quizDoneToday,
-                            ),
-                            ValueListenableBuilder<int>(
-                              valueListenable: StudyStore.changes,
-                              builder: (context, _, __) => FutureBuilder<int>(
-                                future: RevisionStore.dueCount(),
-                                builder: (context, dueSnap) => _quickAccessCard(
-                                  '\u{1F501}',
-                                  'Smart Revision',
-                                  () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RevisionScreen())),
-                                  dot: (dueSnap.data ?? 0) > 0,
-                                ),
-                              ),
-                            ),
-                            _quickAccessCard('\u{1F4CA}', 'Progress', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressScreen()))),
-                          ],
+                      if (_resumeData != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0),
+                          child: _resumeBanner(),
                         ),
-                      ),
 
-                      // Downloads / मेरे डाउनलोड्स - App me download ki gayi PDFs (Web jaisa)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(sidePad, 18, sidePad, 0),
-                        child: DownloadsHomeCard(onOpenLibrary: () => _goTab(2)),
-                      ),
-
-                      // Web YSH PLUS More Tools hub card
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0),
-                        child: DepthCard(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const YshToolsHubScreen()),
-                          ),
-                          margin: EdgeInsets.zero,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: AppC.navy,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: const Text('🧰', style: TextStyle(fontSize: 22)),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'More Tools / और टूल्स',
-                                        style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 14),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Analytics, Planner, Pomodoro, Mistake Book…',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(color: AppC.muted, fontSize: 11.5),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(Icons.chevron_right, color: AppC.muted),
-                              ],
-                            ),
-                          ),
+                      if (_recentItems.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0),
+                          child: _recentStrip(),
                         ),
-                      ),
 
-                      // Social banner — auto-rotates between Telegram/WhatsApp/YouTube/Instagram/Facebook every 3s
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0), // Downloads card se gap
-                        child: _SocialRotator(cfg: cfg),
-                      ),
-
-                      // Study Corner: 7-day streak, exam countdown, daily goal
-                      // (all data lives on the phone).
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(sidePad, 16, sidePad, 0),
-                        child: StudyCornerCard(),
-                      ),
-
-                      // Study Tools, Smart Study, Exam Boost, More Tools, Word of the Day and
-                      // YouTube Videos - in the order set in Admin > Branding > Home sections order.
-                      ..._orderedSections(cfg),
+                      // Home Grids (15 Tiles), Social Banner, XP & Streak, Word of the Day, YouTube
+                      // - in the exact order set in Admin > Branding > Home sections order.
+                      ..._orderedSections(cfg, upd, cellW, cellH),
                     ],
                   ),
                 );
@@ -600,80 +541,224 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  // The Home sections under the social banner, in the exact order set in
-  // Admin > Branding > Home sections order (Smart Study, Study Tools,
-  // Word of the Day, YouTube Videos).
-  List<Widget> _orderedSections(AppConfigModel cfg) {
-    const sidePad = 14.0;
-    Widget card(Widget w) => Padding(padding: const EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0), child: w);
-    bool isGrid(String k) => k == 'smart_study' || k == 'study_tools';
-    final ord = cfg.homeOrder;
-    final out = <Widget>[];
-    for (var i = 0; i < ord.length; i++) {
-      final id = ord[i];
-      if (isGrid(id) && i + 1 < ord.length && isGrid(ord[i + 1])) {
-        out.add(card(Row(
+  Widget _resumeBanner() {
+    final r = _resumeData!;
+    final title = (r['title'] ?? 'Mock Test').toString();
+    final ans = r['ans'] is List ? (r['ans'] as List) : const [];
+    final done = ans.where((a) => a != null).length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppC.goldWash,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppC.gold, width: 1.4),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('▶ Resume unfinished test', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(
+                  '$title${ans.isNotEmpty ? ' · $done/${ans.length} answered' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppC.muted, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), minimumSize: const Size(0, 34)),
+            onPressed: _openResumeTest,
+            child: const Text('Resume', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close, size: 18, color: AppC.muted),
+            onPressed: _dismissResume,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentStrip() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Expanded(child: _gridHubTile(id)),
-            const SizedBox(width: 10),
-            Expanded(child: _gridHubTile(ord[i + 1])),
+            Text('🕒 Continue Studying / हाल ही में देखा', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13)),
+            const Spacer(),
+            GestureDetector(
+              onTap: RecentStore.clear,
+              child: Text('Clear', style: TextStyle(color: AppC.muted, fontSize: 11.5)),
+            ),
           ],
-        )));
-        i++;
-      } else if (isGrid(id)) {
-        out.add(card(_gridHubTile(id)));
-      } else if (id == 'daily_gyan') {
-        out.add(card(const DailyGyanCard()));
-      } else if (id == 'youtube') {
-        out.addAll(_youtubeSection(cfg));
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 42,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _recentItems.length,
+            itemBuilder: (context, i) {
+              final it = _recentItems[i];
+              return GestureDetector(
+                onTap: () => _openRecent(it),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  constraints: const BoxConstraints(maxWidth: 210),
+                  decoration: BoxDecoration(
+                    color: AppC.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppC.line),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(it.emoji, style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          it.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: AppC.text, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // All 5 Home sections in the exact order set in Admin > Branding > Home sections order.
+  List<Widget> _orderedSections(AppConfigModel cfg, ContentUpdates? upd, double cellW, double cellH) {
+    const sidePad = 14.0;
+    Widget card(Widget w) => Padding(padding: const EdgeInsets.fromLTRB(sidePad, 14, sidePad, 0), child: w);
+    final out = <Widget>[];
+    for (final id in cfg.homeOrder) {
+      switch (id) {
+        case 'grid_tiles':
+          out.add(_homeGridsSection(upd, cellW, cellH));
+          break;
+        case 'social':
+          out.add(card(_SocialRotator(cfg: cfg)));
+          break;
+        case 'streak':
+          out.add(card(const StudyCornerCard()));
+          break;
+        case 'daily_gyan':
+          out.add(card(const DailyGyanCard()));
+          break;
+        case 'youtube':
+          out.addAll(_youtubeSection(cfg));
+          break;
       }
     }
     return out;
   }
 
-  Widget _gridHubTile(String id) {
-    final isSmart = id == 'smart_study';
-    final emoji = isSmart ? '🚀' : '🛠️';
-    final title = isSmart ? 'Smart Study' : 'Study Tools';
-    final sub = isSmart ? 'Plan, Maths, Syllabus, GK, Drill…' : 'Timer, Badges, Notes, Calculators…';
-    return DepthCard(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => isSmart ? const SmartStudyHubScreen() : const StudyToolsHubScreen(),
-        ),
-      ),
-      margin: EdgeInsets.zero,
-      pressScale: 0.95,
-      pressBrighten: 0.06,
-      color: AppC.tile,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 24)),
-                const Spacer(),
-                Icon(Icons.chevron_right, color: AppC.muted, size: 18),
-              ],
+  Widget _homeGridsSection(ContentUpdates? upd, double cellW, double cellH) {
+    const sidePad = 14.0, gap = 10.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(sidePad, 14, sidePad, 0),
+      child: GridView.count(
+        crossAxisCount: 3,
+        clipBehavior: Clip.none,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: gap,
+        mainAxisSpacing: gap,
+        childAspectRatio: cellW / cellH,
+        children: [
+          if (RemoteFlags.on('feature_mock_tests'))
+            _quickAccessCard(
+              '📝',
+              'Mock Tests',
+              () {
+                _seenGrid('mocks');
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MockTestsScreen()));
+              },
+              dot: ContentSeenStore.unread('mocks', upd?.mocks),
             ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13.5),
+          if (RemoteFlags.on('feature_pdf_library'))
+            _quickAccessCard(
+              '📚',
+              'PDF Library',
+              () => _goTab(2),
+              dot: ContentSeenStore.unread('pdfs', upd?.pdfs),
             ),
-            const SizedBox(height: 3),
-            Text(
-              sub,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppC.muted, fontSize: 11, height: 1.3),
+          if (RemoteFlags.on('feature_free_mcqs'))
+            _quickAccessCard(
+              '\u{2705}',
+              'Free MCQs',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FreeMcqsScreen())),
             ),
-          ],
-        ),
+          if (RemoteFlags.on('feature_batches'))
+            _quickAccessCard(
+              '🎓',
+              'Paid Batches',
+              () {
+                _seenGrid('batches');
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BatchesScreen()));
+              },
+              dot: ContentSeenStore.unread('batches', upd?.batches),
+            ),
+          _quickAccessCard('📖', 'My Course', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCourseScreen()))),
+          StreamBuilder<List<QueryModel>>(
+            stream: _myQueriesStream,
+            builder: (context, qSnap) => _quickAccessCard(
+              '💬',
+              'Queries',
+              () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QueriesScreen()));
+                _loadSeen();
+              },
+              dot: QuerySeenStore.hasUnread(qSnap.data ?? const <QueryModel>[], _seenReplies),
+            ),
+          ),
+          if (RemoteFlags.on('feature_daily_quiz'))
+            _quickAccessCard(
+              '\u{1F9E0}',
+              'Daily Quiz',
+              () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyQuizScreen()));
+                _loadQuizDone();
+              },
+              dot: !_quizDoneToday,
+            ),
+          ValueListenableBuilder<int>(
+            valueListenable: StudyStore.changes,
+            builder: (context, _, __) => FutureBuilder<int>(
+              future: RevisionStore.dueCount(),
+              builder: (context, dueSnap) => _quickAccessCard(
+                '\u{1F501}',
+                'Smart Revision',
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RevisionScreen())),
+                dot: (dueSnap.data ?? 0) > 0,
+              ),
+            ),
+          ),
+          _quickAccessCard('\u{1F4CA}', 'Progress', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressScreen()))),
+          _quickAccessCard('📥', 'Downloads', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DownloadsScreen(onOpenLibrary: () => _goTab(2))))),
+          _quickAccessCard('📕', 'Mistake Book', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MistakeBookScreen()))),
+          _quickAccessCard('⚡', 'Pocket Formulas', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PocketFormulasScreen()))),
+          _quickAccessCard('🧰', 'More Tools', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const YshToolsHubScreen()))),
+          _quickAccessCard('🚀', 'Smart Study', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SmartStudyHubScreen()))),
+          _quickAccessCard('🛠️', 'Study Tools', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudyToolsHubScreen()))),
+        ],
       ),
     );
   }

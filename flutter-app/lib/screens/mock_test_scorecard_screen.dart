@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/bookmark_store.dart';
 import '../services/mock_rank_service.dart';
+import '../services/notes_store.dart';
 import '../services/revision_store.dart';
 import '../services/study_store.dart';
+import 'mock_test_attempt_screen.dart';
 import '../widgets/di_image.dart';
 import '../widgets/math_text.dart';
 import '../widgets/score_share.dart';
@@ -47,6 +50,73 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
   late final bool _hasHindi;
   bool _hindi = false;
   Set<String> _saved = <String>{}; // ⭐ saved questions ki keys
+  double? _prevAvgPct;
+  double _targetCutPct = 70;
+
+  Future<void> _loadPrevStatsAndCutoff() async {
+    try {
+      final hist = await StudyStore.history();
+      final valid = hist.where((x) => x.maxMarks > 0).toList();
+      final p = await SharedPreferences.getInstance();
+      final cut = (p.getDouble('ysh_target_cut') ?? 70).clamp(35.0, 95.0).toDouble();
+      if (!mounted) return;
+      setState(() {
+        _targetCutPct = cut;
+        if (valid.isNotEmpty) {
+          _prevAvgPct = valid.fold<double>(0, (s, x) => s + (x.marks / x.maxMarks * 100.0)) / valid.length;
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveToNotes(MockQuestion q) async {
+    final text = mockText(q, _hindi);
+    final opts = mockOptions(q, _hindi);
+    final ansLetter = (q.correctIndex >= 0 && q.correctIndex < 26) ? String.fromCharCode(65 + q.correctIndex) : '';
+    final ansText = (q.correctIndex >= 0 && q.correctIndex < opts.length) ? opts[q.correctIndex] : '';
+    final exp = mockExplanation(q, _hindi).trim();
+    final body = 'Q: $text\n\nAns: $ansLetter) $ansText'
+        '${exp.isNotEmpty ? '\n\nExplanation: $exp' : ''}'
+        '\n\nSource: ${widget.test.title}';
+    final ok = await NotesStore.save(NoteItem(
+      id: NotesStore.newId(),
+      title: text.length > 72 ? text.substring(0, 72) : text,
+      body: body,
+      pinned: false,
+      updatedMs: DateTime.now().millisecondsSinceEpoch,
+    ));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(ok ? '📝 Saved to My Notes ✅' : 'Notes limit (200) poori ho gayi.'),
+        duration: const Duration(seconds: 2),
+      ));
+  }
+
+  void _reattemptWrong() {
+    final wrongQs = <MockQuestion>[];
+    for (var i = 0; i < widget.test.questions.length; i++) {
+      final a = i < widget.answers.length ? widget.answers[i] : null;
+      if (a != null && a != widget.test.questions[i].correctIndex) {
+        wrongQs.add(widget.test.questions[i]);
+      }
+    }
+    if (wrongQs.isEmpty) return;
+    final retryTest = MockTestModel(
+      id: '',
+      folderId: '',
+      title: 'Wrong Qs · ${widget.test.title}',
+      questions: wrongQs,
+      durationMinutes: wrongQs.length < 5 ? 5 : wrongQs.length,
+      marksPerQuestion: 1,
+      negativeMarks: 0,
+      subject: widget.test.subject,
+    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MockTestAttemptScreen(test: retryTest),
+    ));
+  }
 
   Future<void> _loadSaved() async {
     try {
@@ -86,6 +156,7 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
   void initState() {
     super.initState();
     _loadSaved();
+    _loadPrevStatsAndCutoff();
     _r = MockResult.compute(widget.test, widget.answers);
     final rev = widget.revisionItems;
     if (rev != null) {
@@ -180,6 +251,8 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
                 style: TextStyle(color: AppC.muted, fontSize: 11, height: 1.35),
               ),
             ),
+          _comparisonBadge(),
+          _cutoffMeterCard(),
           _timeAnalysisCard(),
           const SizedBox(height: 12),
           ElevatedButton.icon(
@@ -187,6 +260,14 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
             icon: const Icon(Icons.share),
             label: const Text('Share Score Card / स्कोर कार्ड शेयर करें'),
           ),
+          if (_r.wrong > 0) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _reattemptWrong,
+              icon: const Icon(Icons.replay),
+              label: Text('🔁 Re-attempt Wrong (${_r.wrong}) / गलत सवाल फिर करें'),
+            ),
+          ],
           const SizedBox(height: 18),
           Row(children: [
             Expanded(child: Text('Review', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 15))),
@@ -241,6 +322,99 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
         ],
       ),
       rank: _rankFuture,
+    );
+  }
+
+  Widget _comparisonBadge() {
+    final prev = _prevAvgPct;
+    if (prev == null || _r.maxMarks <= 0) return const SizedBox.shrink();
+    final curPct = (_r.marks / _r.maxMarks * 100.0);
+    final diff = curPct - prev;
+    final better = diff >= 0;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: better ? AppC.greenWash : AppC.goldWash,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: better ? AppC.green : AppC.gold),
+      ),
+      child: Column(
+        children: [
+          Text(
+            better
+                ? '📈 +${diff.toStringAsFixed(1)}% better than your average'
+                : '📉 ${diff.abs().toStringAsFixed(1)}% below your average',
+            style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'This test: ${curPct.toStringAsFixed(1)}%  •  Previous avg: ${prev.toStringAsFixed(1)}%',
+            style: TextStyle(color: AppC.muted, fontSize: 11.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cutoffMeterCard() {
+    if (_r.maxMarks <= 0) return const SizedBox.shrink();
+    final cutMarks = _r.maxMarks * _targetCutPct / 100.0;
+    final diff = _r.marks - cutMarks;
+    final ok = diff >= 0;
+    final frac = (_r.marks / _r.maxMarks).clamp(0.0, 1.0).toDouble();
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppC.card2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('🏆 Target Cutoff (${_targetCutPct.round()}%)', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 13)),
+              const Spacer(),
+              Text('${fmtMarks(cutMarks)} / ${fmtMarks(_r.maxMarks)}', style: TextStyle(color: AppC.muted, fontSize: 12)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: frac,
+              minHeight: 8,
+              backgroundColor: AppC.card,
+              color: ok ? AppC.green : AppC.accent,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            ok
+                ? '✅ +${fmtMarks(diff)} marks above cutoff! / कटऑफ पार!'
+                : '🎯 ${fmtMarks(diff.abs())} marks needed to clear ${_targetCutPct.round()}% cutoff',
+            style: TextStyle(color: ok ? AppC.green : AppC.red, fontWeight: FontWeight.bold, fontSize: 12.5),
+          ),
+          Slider(
+            value: _targetCutPct,
+            min: 35,
+            max: 95,
+            divisions: 12,
+            label: '${_targetCutPct.round()}%',
+            onChanged: (v) async {
+              setState(() => _targetCutPct = v);
+              try {
+                final p = await SharedPreferences.getInstance();
+                await p.setDouble('ysh_target_cut', v);
+              } catch (_) {}
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -456,6 +630,20 @@ class _MockTestScorecardScreenState extends State<MockTestScorecardScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => _saveToNotes(q),
+              icon: const Icon(Icons.note_add_outlined, size: 16),
+              label: const Text('Save to My Notes', style: TextStyle(fontSize: 12)),
+            ),
+          ),
         ],
       ),
     );

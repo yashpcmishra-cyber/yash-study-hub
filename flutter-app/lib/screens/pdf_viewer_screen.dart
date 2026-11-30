@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../utils/open_link.dart';
 import '../widgets/space_background.dart';
 import '../app_colors.dart';
+import '../services/recent_store.dart';
 import '../services/download_store.dart';
 import 'downloads_screen.dart';
 
@@ -145,6 +146,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   @override
   void initState() {
     super.initState();
+    RecentStore.record(kind: 'pdf', emoji: '📄', title: widget.title, urlOrId: widget.viewUrl, extraUrl: widget.originalUrl);
     Future.microtask(() => spaceBackgroundPause.value++);
     DownloadStore.changes.addListener(_checkSaved);
     _checkSaved();

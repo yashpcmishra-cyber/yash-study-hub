@@ -6,6 +6,7 @@ import '../utils/open_link.dart';
 import '../widgets/landscape_frame.dart';
 import '../widgets/space_background.dart';
 import '../app_colors.dart';
+import '../services/recent_store.dart';
 
 /// In-built video player: playback speed, fullscreen with auto-rotate, and
 /// proper stop when the user presses back — handled by disposing the
@@ -43,6 +44,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    RecentStore.record(kind: 'video', emoji: '▶️', title: widget.title, urlOrId: widget.youtubeUrl);
     // Video poori screen par chale: landscape ka 4:3 frame is screen par band.
     Future.microtask(() => landscapeFrameBypass.value++);
     Future.microtask(() => spaceBackgroundPause.value++);

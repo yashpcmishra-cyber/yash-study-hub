@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/firestore_service.dart';
 import '../services/mock_rank_service.dart';
+import '../services/recent_store.dart';
 import '../services/study_store.dart';
 import 'mock_test_scorecard_screen.dart';
 import '../widgets/space_background.dart';
@@ -36,6 +37,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
   static const String _kResumePref = 'ysh_mock_resume';
 
   late final List<int?> _answers;
+  late final List<bool> _marked;
   late final List<int> _qTimes;
   late final bool _timed;
   late final bool _hasHindi;
@@ -84,7 +86,11 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
       final p = await SharedPreferences.getInstance();
       final payload = <String, dynamic>{
         'k': _resumeKey,
+        'id': widget.test.id,
+        'title': widget.test.title,
+        'test': widget.test.toMap(),
         'ans': _answers,
+        'rm': _marked,
         'i': _index,
         'el': DateTime.now().difference(_startedAt).inMilliseconds,
         'qt': _qTimes,
@@ -136,10 +142,16 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
         final elMs = (decoded['el'] is num) ? (decoded['el'] as num).toInt() : 0;
         final savedIdx = (decoded['i'] is num) ? (decoded['i'] as num).toInt() : 0;
         final savedQt = decoded['qt'];
+        final savedRm = decoded['rm'];
         setState(() {
           for (var idx = 0; idx < _answers.length; idx++) {
             final v = savedAns[idx];
             _answers[idx] = v is num ? v.toInt() : null;
+          }
+          if (savedRm is List && savedRm.length == _marked.length) {
+            for (var idx = 0; idx < _marked.length; idx++) {
+              _marked[idx] = savedRm[idx] == true;
+            }
           }
           if (savedQt is List && savedQt.length == _qTimes.length) {
             for (var idx = 0; idx < _qTimes.length; idx++) {
@@ -169,7 +181,11 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
     super.initState();
     Future.microtask(() => spaceBackgroundPause.value++);
     _answers = List<int?>.filled(widget.test.questions.length, null);
+    _marked = List<bool>.filled(widget.test.questions.length, false);
     _qTimes = List<int>.filled(widget.test.questions.length, 0);
+    if (widget.revisionItems == null && widget.test.id.isNotEmpty) {
+      RecentStore.record(kind: 'mock', emoji: '📝', title: widget.test.title, urlOrId: widget.test.id);
+    }
     _timed = widget.test.durationMinutes > 0;
     _hasHindi = mockHasHindi(widget.test);
     _startedAt = DateTime.now();
@@ -245,53 +261,118 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
     }
   }
 
+  void _toggleMark() {
+    if (_submitting || _marked.isEmpty) return;
+    setState(() => _marked[_index] = !_marked[_index]);
+    _saveResume();
+  }
+
   void _openPalette() {
+    var filter = 'all'; // all | left | mrk
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppC.card,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Jump to question', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text('Green = answered', style: TextStyle(color: AppC.muted, fontSize: 11)),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: List.generate(_answers.length, (i) {
-                      final answered = _answers[i] != null;
-                      final current = i == _index;
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          _jumpTo(i);
-                        },
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: answered ? Colors.green.shade700 : AppC.card2,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: current ? AppC.accent : AppC.text24, width: current ? 2 : 1),
-                          ),
-                          child: Text('${i + 1}', style: TextStyle(color: answered ? Colors.white : AppC.text, fontWeight: FontWeight.bold)),
-                        ),
-                      );
-                    }),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final ansCnt = _answers.where((a) => a != null).length;
+          final mrkCnt = _marked.where((m) => m).length;
+          final leftCnt = _answers.length - ansCnt;
+          final indices = <int>[
+            for (var i = 0; i < _answers.length; i++)
+              if (filter == 'all' ||
+                  (filter == 'left' && _answers[i] == null) ||
+                  (filter == 'mrk' && _marked[i]))
+                i,
+          ];
+          Widget fTab(String key, String label) {
+            final on = filter == key;
+            return Expanded(
+              child: GestureDetector(
+                onTap: () => setSheetState(() => filter = key),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: on ? AppC.gold : AppC.card2,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: on ? AppC.accent : AppC.line),
                   ),
+                  child: Text(label, style: TextStyle(color: on ? AppC.onGold : AppC.text, fontWeight: FontWeight.bold, fontSize: 11.5)),
                 ),
               ),
-            ],
-          ),
-        ),
+            );
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Jump to question', style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text('🟢 $ansCnt Answered  •  🟣 $mrkCnt Review  •  ⚪ $leftCnt Left', style: TextStyle(color: AppC.muted, fontSize: 11)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      fTab('all', 'All (${_answers.length})'),
+                      const SizedBox(width: 6),
+                      fTab('left', '⚪ $leftCnt'),
+                      const SizedBox(width: 6),
+                      fTab('mrk', '🟣 $mrkCnt'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: indices.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Center(child: Text('Is filter mein koi sawal nahi.', style: TextStyle(color: AppC.muted, fontSize: 12.5))),
+                          )
+                        : SingleChildScrollView(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: indices.map((i) {
+                                final answered = _answers[i] != null;
+                                final marked = _marked[i];
+                                final current = i == _index;
+                                final bg = marked
+                                    ? Colors.deepPurple
+                                    : (answered ? Colors.green.shade700 : AppC.card2);
+                                final border = current
+                                    ? AppC.accent
+                                    : (marked && answered ? Colors.greenAccent : AppC.text24);
+                                return GestureDetector(
+                                  onTap: () {
+                                    Navigator.pop(sheetContext);
+                                    _jumpTo(i);
+                                  },
+                                  child: Container(
+                                    width: 42,
+                                    height: 42,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: bg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: border, width: (current || (marked && answered)) ? 2 : 1),
+                                    ),
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(color: (answered || marked) ? Colors.white : AppC.text, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -431,7 +512,44 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmLeave();
       },
-      child: Scaffold(
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent || _submitting || total == 0) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.arrowRight) {
+            if (_index < total - 1) _jumpTo(_index + 1);
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.arrowLeft) {
+            if (_index > 0) _jumpTo(_index - 1);
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.keyM) {
+            _toggleMark();
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.keyC) {
+            if (_answers[_index] != null) {
+              setState(() => _answers[_index] = null);
+              _saveResume();
+            }
+            return KeyEventResult.handled;
+          }
+          int? optIdx;
+          if (key == LogicalKeyboardKey.keyA || key == LogicalKeyboardKey.digit1) optIdx = 0;
+          if (key == LogicalKeyboardKey.keyB || key == LogicalKeyboardKey.digit2) optIdx = 1;
+          if (key == LogicalKeyboardKey.keyC) optIdx = null;
+          if (key == LogicalKeyboardKey.keyD || key == LogicalKeyboardKey.digit4) optIdx = 3;
+          if (key == LogicalKeyboardKey.digit3) optIdx = 2;
+          if (optIdx != null && optIdx < mockOptions(widget.test.questions[_index], _hindi).length) {
+            setState(() => _answers[_index] = optIdx);
+            _saveResume();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Scaffold(
         backgroundColor: AppC.bg,
         appBar: AppBar(
           // Landscape: slim bar carries title + Q/marks/answered + timer +
@@ -504,6 +622,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
         body: total == 0
             ? Center(child: Text('This test has no questions yet', style: TextStyle(color: AppC.muted)))
             : (land ? _landscapeBody(total) : _body(total)),
+      ),
       ),
     );
   }
@@ -772,7 +891,21 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
                 child: const Text('Clear'),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: pad,
+                  minimumSize: minSize,
+                  tapTargetSize: tap,
+                  backgroundColor: _marked[_index] ? Colors.deepPurple : null,
+                  foregroundColor: _marked[_index] ? Colors.white : null,
+                ),
+                onPressed: _toggleMark,
+                child: Text(_marked[_index] ? '🟣 Marked' : '🔖 Review', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            const SizedBox(width: 6),
             Expanded(
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(padding: pad, minimumSize: minSize, tapTargetSize: tap),

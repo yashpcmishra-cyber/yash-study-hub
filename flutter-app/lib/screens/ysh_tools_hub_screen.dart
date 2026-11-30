@@ -3,7 +3,8 @@ import '../app_colors.dart';
 import 'analytics_screen.dart';
 import 'backup_screen.dart';
 import 'global_search_screen.dart';
-import 'mistake_book_screen.dart';
+import 'brain_warmup_screen.dart';
+import 'typing_test_screen.dart';
 import 'reading_mode_screen.dart';
 import 'study_heatmap_screen.dart';
 import 'study_timer_screen.dart';
@@ -20,7 +21,8 @@ class YshToolsHubScreen extends StatelessWidget {
       _ToolDef('📈', 'Analytics / एनालिटिक्स', 'Mock test score, subject-wise accuracy, rank & percentile', () => const AnalyticsScreen()),
       _ToolDef('🗓️', 'Weekly Planner / प्लानर', 'Din ke hisab se study plan, timer se auto-tick', () => const WeeklyPlannerScreen()),
       _ToolDef('🍅', 'Pomodoro', '15–60 min focus timer, kisi bhi screen par chalta rahega', () => const StudyTimerScreen()),
-      _ToolDef('📕', 'Mistake Book / गलती नोटबुक', 'Galat sawal print ya PDF mein', () => const MistakeBookScreen()),
+      _ToolDef('⌨️', 'Typing Test / टाइपिंग टेस्ट', 'English & Hindi live WPM & accuracy', () => const TypingTestScreen()),
+      _ToolDef('🧩', 'Brain Warm-up / ब्रेन वॉर्म-अप', 'Roz ka 2-min Number Series & logic challenge', () => const BrainWarmupScreen()),
       _ToolDef('🔤', 'Vocab Revision / वोकैब', 'Spaced repetition se words yaad karein', () => const VocabRevisionScreen()),
       _ToolDef('🟩', 'Study Heatmap / हीटमैप', 'Pichle 35 din ki padhai', () => const StudyHeatmapScreen()),
       _ToolDef('🔎', 'Search / खोजें', 'Batch, video, PDF, mock ya notes khojein', () => const GlobalSearchScreen()),

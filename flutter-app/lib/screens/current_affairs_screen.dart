@@ -36,6 +36,8 @@ class _DailyCaViewState extends State<DailyCaView> {
   String _topic = 'all';
   String _lang = 'both'; // both | hi | en
   bool _picsOn = true;
+  bool _recallMode = false;
+  final Set<String> _revealed = <String>{};
   late Stream<List<DailyCAModel>> _stream;
   bool _fallbackTried = false;
   String? _note;
@@ -155,6 +157,66 @@ class _DailyCaViewState extends State<DailyCaView> {
     );
   }
 
+  static final RegExp _maskRe = RegExp(r'(\b\d+(?:[.,]\d+)?%?\b|\b[A-Z][a-z]{3,}(?:\s+[A-Z][a-z]{2,}){1,2}\b)');
+
+  Widget _caRichText(String keyPrefix, String text, TextStyle style) {
+    if (!_recallMode) return Text(text, style: style);
+    final matches = _maskRe.allMatches(text).toList();
+    if (matches.isEmpty) {
+      final words = text.split(' ');
+      if (words.length <= 5) return Text(text, style: style);
+      final mid = words.length ~/ 2;
+      final key = '${keyPrefix}_mid';
+      final shown = _revealed.contains(key);
+      return Text.rich(TextSpan(style: style, children: [
+        TextSpan(text: '${words.take(mid).join(' ')} '),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: GestureDetector(
+            onTap: () => setState(() => shown ? _revealed.remove(key) : _revealed.add(key)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: shown ? AppC.goldWash : AppC.card2,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: AppC.accent, width: 1),
+              ),
+              child: Text(shown ? words[mid] : '••••••', style: style.copyWith(fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ),
+        TextSpan(text: ' ${words.skip(mid + 1).join(' ')}'),
+      ]));
+    }
+    final spans = <InlineSpan>[];
+    int last = 0;
+    for (var i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      final word = m.group(0) ?? '';
+      final key = '${keyPrefix}_$i';
+      final shown = _revealed.contains(key);
+      spans.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: GestureDetector(
+          onTap: () => setState(() => shown ? _revealed.remove(key) : _revealed.add(key)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: shown ? AppC.goldWash : AppC.card2,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: AppC.accent, width: 1),
+            ),
+            child: Text(shown ? word : '••••', style: style.copyWith(fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ));
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+
   Widget _card(DailyCAModel item) {
     final showEn = _lang != 'hi' && item.en.isNotEmpty;
     final showHi = _lang != 'en' && item.hi.isNotEmpty;
@@ -195,13 +257,13 @@ class _DailyCaViewState extends State<DailyCaView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (showEn) Text(item.en, style: TextStyle(color: AppC.text, fontSize: 14, height: 1.4)),
+                      if (showEn) _caRichText(item.id + '_en', item.en, TextStyle(color: AppC.text, fontSize: 14, height: 1.4)),
                       if (showEn && showHi)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Divider(height: 1, color: AppC.glass22),
                         ),
-                      if (showHi) Text(item.hi, style: TextStyle(color: AppC.textSoft2, fontSize: 14, height: 1.5)),
+                      if (showHi) _caRichText(item.id + '_hi', item.hi, TextStyle(color: AppC.textSoft2, fontSize: 14, height: 1.5)),
                     ],
                   ),
                 ),
@@ -245,6 +307,7 @@ class _DailyCaViewState extends State<DailyCaView> {
                 _chip('\u0939\u093F\u0902\u0926\u0940', _lang == 'hi', () => setState(() => _lang = 'hi')),
                 _chip('English', _lang == 'en', () => setState(() => _lang = 'en')),
                 _chip('🖼️ Pictures', _picsOn, _togglePics),
+                _chip('🎯 Recall', _recallMode, () => setState(() { _recallMode = !_recallMode; _revealed.clear(); })),
               ],
             ),
           ),
