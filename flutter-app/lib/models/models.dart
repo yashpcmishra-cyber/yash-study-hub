@@ -647,10 +647,11 @@ class BannerModel {
 // before going live — 'yshpay@upi' is only a placeholder.
 /// Home screen sections the admin can re-order (Admin > Branding > Home sections order).
 /// The list below is also the DEFAULT order (same as before this feature existed).
-const List<String> kHomeSectionIds = ['smart_study', 'study_tools', 'daily_gyan', 'youtube'];
+const List<String> kHomeSectionIds = ['grid_tiles', 'social', 'streak', 'daily_gyan', 'youtube'];
 const Map<String, String> kHomeSectionTitles = {
-  'smart_study': '🚀 Smart Study (Grid 1)',
-  'study_tools': '🛠️ Study Tools (Grid 2)',
+  'grid_tiles': '🔲 Home Grids (15 Tiles)',
+  'social': '📣 Social Banner',
+  'streak': '🔥 XP & Streak Card',
   'daily_gyan': '📖 Word of the Day',
   'youtube': '▶️ YouTube Videos',
 };
