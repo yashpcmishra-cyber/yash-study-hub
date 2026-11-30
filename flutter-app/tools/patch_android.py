@@ -535,6 +535,87 @@ def bump_kotlin_version(root):
     return "target %s -> %s" % (KOTLIN_VERSION, " + ".join(touched))
 
 
+
+def setup_native_print_channel(android_app):
+    """Step 10: Adds a lightweight MethodChannel ('com.yashstudyhub.app/print')
+    in MainActivity.kt using Android's built-in WebView + PrintManager so the
+    app can open the native Android 'Print / Save as PDF' dialog with full
+    Hindi + English rendering and zero extra pubspec/Gradle dependencies."""
+    kotlin_root = os.path.join(android_app, "src", "main", "kotlin")
+    if not os.path.isdir(kotlin_root):
+        return "skipped (kotlin source folder not found)"
+    target = None
+    for dirpath, _, filenames in os.walk(kotlin_root):
+        if "MainActivity.kt" in filenames:
+            target = os.path.join(dirpath, "MainActivity.kt")
+            break
+    if target is None:
+        return "skipped (MainActivity.kt not found)"
+    with open(target, encoding="utf-8") as f:
+        old = f.read()
+    if "com.yashstudyhub.app/print" in old:
+        return "already in place"
+    m = re.search(r"^package\s+([\w.]+)", old, re.M)
+    pkg_line = "package " + m.group(1) if m else "package com.yashstudyhub.yash_study_hub"
+    new_kt = pkg_line + """
+
+import android.content.Context
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private var printWebView: WebView? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.yashstudyhub.app/print")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "printHtml") {
+                    val html = call.argument<String>("html") ?: ""
+                    val title = call.argument<String>("title") ?: "Mistake Book"
+                    runOnUiThread {
+                        try {
+                            val wv = WebView(this)
+                            printWebView = wv
+                            wv.webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean = false
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    if (view != null) {
+                                        val pm = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                                        val adapter = view.createPrintDocumentAdapter(title)
+                                        pm.print(title, adapter, PrintAttributes.Builder().build())
+                                    }
+                                    printWebView = null
+                                }
+                            }
+                            wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("PRINT_ERR", e.message, null)
+                        }
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
+"""
+    with open(target, "w", encoding="utf-8") as f:
+        f.write(new_kt)
+    return "added printHtml MethodChannel to MainActivity.kt"
+
+
 def main():
     root = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
     android_app = os.path.join(root, "android", "app")
@@ -695,6 +776,7 @@ def main():
     signing_status = setup_release_signing(gradle, is_kts)
     proguard_status = fix_proguard_config(gradle)
     compile_sdk_status = bump_compile_sdk(gradle, is_kts)
+    print_channel_status = setup_native_print_channel(android_app)
 
     print("Patched: " + gradle)
     print("  old-plugin compileSdk fix -> %s" % legacy_compat_status)
@@ -702,6 +784,7 @@ def main():
     print("  stable release signing    -> %s" % signing_status)
     print("  proguard config           -> %s" % proguard_status)
     print("  app module compileSdk     -> %s" % compile_sdk_status)
+    print("  native PDF print channel  -> %s" % print_channel_status)
     print("  applicationId  -> %s   [%s]" % (APP_ID, "done" if n_app else "NOT FOUND - set it by hand"))
     print("  minSdk         -> at least %d   [%s]" % (MIN_SDK, "done" if (n_min or already_ok) else "NOT FOUND - set it by hand"))
     print("  compileSdk     -> at least %d   [%s]" % (COMPAT_SDK, "done" if (n_compile or compile_already_ok) else "NOT FOUND - set it by hand"))
