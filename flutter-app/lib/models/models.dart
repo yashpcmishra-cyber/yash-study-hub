@@ -44,6 +44,79 @@ int compareCreatedAsc(DateTime? a, DateTime? b, String titleA, String titleB) {
 /// arranging) come AFTER the arranged ones, oldest first - so a list nobody
 /// has arranged looks exactly as it did before, and a newly added item lands
 /// at the end.
+
+const Map<String, int> _kMonthMap = {
+  'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3,
+  'apr': 4, 'april': 4, 'may': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7,
+  'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
+  'oct': 10, 'october': 10, 'nov': 11, 'november': 11, 'dec': 12, 'december': 12,
+  'जनवरी': 1, 'फरवरी': 2, 'मार्च': 3, 'अप्रैल': 4, 'मई': 5, 'जून': 6,
+  'जुलाई': 7, 'अगस्त': 8, 'सितंबर': 9, 'अक्टूबर': 10, 'नवंबर': 11, 'दिसंबर': 12,
+};
+
+final RegExp _reIsoDate = RegExp(r'\b(20\d{2})[-/](0?[1-9]|1[0-2])(?:[-/](0?[1-9]|[12]\d|3[01]))?\b');
+final RegExp _reMonthDate = RegExp(
+  r"(?:(?:\b[0-3]?\d\s*[-–]\s*)?\b([0-3]?\d)(?!\d)(?:st|nd|rd|th)?\s+)?(?:\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|(जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर))(?:[.,\s-]+([0-3]?\d)(?!\d)(?:st|nd|rd|th)?)?(?:[.,\s-]+(20\d{2}|'\d{2}))?",
+  caseSensitive: false,
+);
+final RegExp _rePartNum = RegExp(r'\b(?:part|set|week|test|भाग)\s*[-:#]?\s*(\d+)\b', caseSensitive: false);
+
+int extractTitleDateMs(String title, DateTime? fallback) {
+  final iso = _reIsoDate.firstMatch(title);
+  if (iso != null) {
+    final y = int.parse(iso.group(1)!);
+    final m = int.parse(iso.group(2)!);
+    final d = iso.group(3) != null ? int.parse(iso.group(3)!) : 0;
+    return d > 0 ? DateTime.utc(y, m, d).millisecondsSinceEpoch : DateTime.utc(y, m + 1, 0).millisecondsSinceEpoch;
+  }
+  final mm = _reMonthDate.firstMatch(title);
+  if (mm != null) {
+    final raw = (mm.group(2) ?? mm.group(3) ?? '').toLowerCase();
+    final mo = _kMonthMap[raw] ?? 0;
+    if (mo > 0) {
+      if (raw == 'may' && mm.group(1) == null && mm.group(4) == null && mm.group(5) == null) return 0;
+      var yr = mm.group(5) != null ? int.parse(mm.group(5)!.replaceAll("'", '')) : 0;
+      if (yr > 0 && yr < 100) yr += 2000;
+      if (yr == 0) yr = (fallback ?? DateTime.now()).toUtc().year;
+      final dy = int.tryParse(mm.group(4) ?? mm.group(1) ?? '') ?? 0;
+      return (dy >= 1 && dy <= 31)
+          ? DateTime.utc(yr, mo, dy).millisecondsSinceEpoch
+          : DateTime.utc(yr, mo + 1, 0).millisecondsSinceEpoch;
+    }
+  }
+  return 0;
+}
+
+int extractPartNumber(String title) {
+  final m = _rePartNum.firstMatch(title);
+  return m != null ? (int.tryParse(m.group(1)!) ?? 0) : 0;
+}
+
+/// Latest-First content comparator (December -> November -> October, Part 2 -> Part 1,
+/// overriding stale auto-fetched `order` values on dated items, then newest createdAt).
+int compareContentLatestFirst(int? orderA, int? orderB, DateTime? a, DateTime? b, String titleA, String titleB) {
+  final da = extractTitleDateMs(titleA, a);
+  final db = extractTitleDateMs(titleB, b);
+  if (da != db) return db.compareTo(da);
+  if (da > 0) {
+    final pa = extractPartNumber(titleA);
+    final pb = extractPartNumber(titleB);
+    if (pa != pb) return pb.compareTo(pa);
+  }
+  if (orderA != null && orderB != null) {
+    final c = orderA.compareTo(orderB);
+    if (c != 0) return c;
+  } else if (orderA != null) {
+    return -1;
+  } else if (orderB != null) {
+    return 1;
+  }
+  final ta = a?.millisecondsSinceEpoch ?? 0;
+  final tb = b?.millisecondsSinceEpoch ?? 0;
+  if (ta != tb) return tb.compareTo(ta);
+  return titleA.toLowerCase().compareTo(titleB.toLowerCase());
+}
+
 int compareOrderThenCreated(int? orderA, int? orderB, DateTime? a, DateTime? b, String titleA, String titleB) {
   if (orderA != null && orderB != null) {
     final c = orderA.compareTo(orderB);
