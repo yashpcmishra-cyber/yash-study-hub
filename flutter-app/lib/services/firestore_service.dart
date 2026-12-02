@@ -551,7 +551,7 @@ class FirestoreService {
         build: VideoModel.fromMap,
         post: (all) {
           final list = all.where((v) => !v.hidden).toList();
-          list.sort((a, b) => compareOrderThenCreated(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
+          list.sort((a, b) => compareContentLatestFirst(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
           return list;
         },
         cache: cache,
@@ -973,7 +973,7 @@ class FirestoreService {
         q: _db.collection('pdfs').where('folderId', isEqualTo: folderId),
         build: PdfModel.fromMap,
         post: (list) {
-          list.sort((a, b) => compareOrderThenCreated(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
+          list.sort((a, b) => compareContentLatestFirst(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
           return list;
         },
         cache: cache,
@@ -1069,7 +1069,7 @@ class FirestoreService {
         q: _db.collection('mockTests').where('folderId', isEqualTo: folderId),
         build: MockTestModel.fromMap,
         post: (list) {
-          list.sort((a, b) => compareOrderThenCreated(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
+          list.sort((a, b) => compareContentLatestFirst(a.order, b.order, a.createdAt, b.createdAt, a.title, b.title));
           return list;
         },
         cache: cache,

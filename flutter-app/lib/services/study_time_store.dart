@@ -12,7 +12,7 @@ import 'xp_store.dart';
 class StudyTimeStore {
   StudyTimeStore._();
 
-  static const int keepDays = 35;
+  static const int keepDays = 90;
   static const _kDays = 'ysh3_study_secs'; // {yyyy-MM-dd: seconds}
   static const _kTotal = 'ysh3_study_total'; // lifetime seconds
   static const _kSessions = 'ysh3_study_sessions'; // lifetime completed focus sessions
