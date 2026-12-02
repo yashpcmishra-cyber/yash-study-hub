@@ -15,6 +15,27 @@ class _EngQ {
 class EnglishDrillScreen extends StatefulWidget {
   const EnglishDrillScreen({super.key});
 
+  static const List<List<String>> phrasalVerbs = [
+    ['Call off', 'To cancel / रद्द करना', 'The outdoor event was called off due to heavy rain.'],
+    ['Put off', 'To postpone / टालना', 'Never put off today’s revision until tomorrow.'],
+    ['Look into', 'To investigate / जाँच करना', 'A special committee will look into the discrepancy.'],
+    ['Carry out', 'To execute or perform / पूरा करना', 'The team carried out the audit smoothly.'],
+    ['Break down', 'To stop working or fail / खराब हो जाना', 'The delivery van broke down on the highway.'],
+    ['Give up', 'To quit or surrender / हार मान लेना', 'Stay consistent and never give up on your target.'],
+    ['Come across', 'To find by chance / अचानक मिलना', 'I came across a great shortcut formula while revising.'],
+    ['Cut down on', 'To reduce consumption / कम करना', 'He decided to cut down on unnecessary screen time.'],
+    ['Do away with', 'To abolish or remove / समाप्त करना', 'Digital filing helped do away with bulky paperwork.'],
+    ['Fall through', 'To fail to happen / असफल हो जाना', 'The merger fell through after pricing disagreements.'],
+    ['Get over', 'To recover from / उबरना', 'It took her a week to get over the flu.'],
+    ['Look forward to', 'To await eagerly / उत्सुकता से प्रतीक्षा करना', 'We look forward to your feedback on the draft.'],
+    ['Run out of', 'To exhaust a supply / खत्म हो जाना', 'The printer ran out of ink mid-session.'],
+    ['Turn down', 'To reject an offer / अस्वीकार करना', 'She turned down the transfer to stay near her family.'],
+    ['Take over', 'To assume control / कार्यभार संभालना', 'The new director will take over next Monday.'],
+    ['Set up', 'To establish / स्थापित करना', 'They set up a rural helpline for farmers.'],
+    ['Bring up', 'To raise a topic / मुद्दा उठाना', 'He brought up the issue of exam dates in the meeting.'],
+    ['Keep up with', 'To stay at the same pace / बराबरी बनाए रखना', 'Read daily summaries to keep up with current events.'],
+  ];
+
   @override
   State<EnglishDrillScreen> createState() => _EnglishDrillScreenState();
 }
@@ -74,26 +95,6 @@ class _EnglishDrillScreenState extends State<EnglishDrillScreen> {
     ['Ensure / Insure', 'Check the form twice to ___ accuracy.', 'ensure', 'insure', 'Ensure = सुनिश्चित करना; Insure = बीमा करना'],
   ];
 
-  static const List<List<String>> phrasalVerbs = [
-    ['Call off', 'To cancel / रद्द करना', 'The outdoor event was called off due to heavy rain.'],
-    ['Put off', 'To postpone / टालना', 'Never put off today’s revision until tomorrow.'],
-    ['Look into', 'To investigate / जाँच करना', 'A special committee will look into the discrepancy.'],
-    ['Carry out', 'To execute or perform / पूरा करना', 'The team carried out the audit smoothly.'],
-    ['Break down', 'To stop working or fail / खराब हो जाना', 'The delivery van broke down on the highway.'],
-    ['Give up', 'To quit or surrender / हार मान लेना', 'Stay consistent and never give up on your target.'],
-    ['Come across', 'To find by chance / अचानक मिलना', 'I came across a great shortcut formula while revising.'],
-    ['Cut down on', 'To reduce consumption / कम करना', 'He decided to cut down on unnecessary screen time.'],
-    ['Do away with', 'To abolish or remove / समाप्त करना', 'Digital filing helped do away with bulky paperwork.'],
-    ['Fall through', 'To fail to happen / असफल हो जाना', 'The merger fell through after pricing disagreements.'],
-    ['Get over', 'To recover from / उबरना', 'It took her a week to get over the flu.'],
-    ['Look forward to', 'To await eagerly / उत्सुकता से प्रतीक्षा करना', 'We look forward to your feedback on the draft.'],
-    ['Run out of', 'To exhaust a supply / खत्म हो जाना', 'The printer ran out of ink mid-session.'],
-    ['Turn down', 'To reject an offer / अस्वीकार करना', 'She turned down the transfer to stay near her family.'],
-    ['Take over', 'To assume control / कार्यभार संभालना', 'The new director will take over next Monday.'],
-    ['Set up', 'To establish / स्थापित करना', 'They set up a rural helpline for farmers.'],
-    ['Bring up', 'To raise a topic / मुद्दा उठाना', 'He brought up the issue of exam dates in the meeting.'],
-    ['Keep up with', 'To stay at the same pace / बराबरी बनाए रखना', 'Read daily summaries to keep up with current events.'],
-  ];
 
   @override
   void initState() {
@@ -113,10 +114,10 @@ class _EnglishDrillScreenState extends State<EnglishDrillScreen> {
       final opts = <String>[r[2], r[3]]..shuffle(_rng);
       return _EngQ('Confusing Pair (${r[0]}):\n${r[1]}', opts, opts.indexOf(r[2]), r[4]);
     } else {
-      final r = phrasalVerbs[_rng.nextInt(phrasalVerbs.length)];
+      final r = EnglishDrillScreen.phrasalVerbs[_rng.nextInt(EnglishDrillScreen.phrasalVerbs.length)];
       final pool = <String>{r[1]};
       while (pool.length < 4) {
-        pool.add(phrasalVerbs[_rng.nextInt(phrasalVerbs.length)][1]);
+        pool.add(EnglishDrillScreen.phrasalVerbs[_rng.nextInt(EnglishDrillScreen.phrasalVerbs.length)][1]);
       }
       final opts = pool.toList()..shuffle(_rng);
       return _EngQ('Meaning of Phrasal Verb:\n“${r[0]}”', opts, opts.indexOf(r[1]), '${r[0]} = ${r[1]}\nEx: ${r[2]}');
@@ -183,7 +184,7 @@ class _EnglishDrillScreenState extends State<EnglishDrillScreen> {
     } else if (_tab == 1) {
       return _confusing.map((r) => _listCard(r[0], r[4], null)).toList();
     } else {
-      return phrasalVerbs.map((r) => _listCard(r[0], r[1], r[2])).toList();
+      return EnglishDrillScreen.phrasalVerbs.map((r) => _listCard(r[0], r[1], r[2])).toList();
     }
   }
 
