@@ -1,12 +1,76 @@
 import 'package:flutter/material.dart';
+import '../app_colors.dart';
 import '../services/remote_flags.dart';
 import '../widgets/exam_boost_card.dart';
 import '../widgets/more_tools_card.dart';
 import '../widgets/smart_study_card.dart';
 import '../widgets/study_tools_card.dart';
+import 'audio_revision_screen.dart';
+import 'daily_study_card_screen.dart';
+import 'english_drill_screen.dart';
+import 'exam_rapid_drill_screen.dart';
+import 'multi_exam_tracker_screen.dart';
+import 'pdf_bookmarks_screen.dart';
+import 'study_heatmap_screen.dart';
 
-/// Home Grid 1: Smart Study (Today's Plan, Speed Maths, Syllabus, Weekly Report)
-/// + Exam Boost (Reasoning Drill, GK Flash Quiz, Exam Tracker, Ready Reckoner).
+Widget _quickGridCard(BuildContext context, String heading, List<_HubTile> items) {
+  return Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppC.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppC.line),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(heading, style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 14)),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 1.85,
+          children: items.map((t) {
+            return InkWell(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => t.builder())),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppC.card2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppC.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('${t.emoji} ${t.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 12.5)),
+                    const SizedBox(height: 2),
+                    Text(t.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppC.muted, fontSize: 11)),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    ),
+  );
+}
+
+class _HubTile {
+  final String emoji;
+  final String title;
+  final String sub;
+  final Widget Function() builder;
+  const _HubTile(this.emoji, this.title, this.sub, this.builder);
+}
+
+/// Home Grid: Smart Study & Boost
 class SmartStudyHubScreen extends StatelessWidget {
   const SmartStudyHubScreen({super.key});
 
@@ -18,6 +82,13 @@ class SmartStudyHubScreen extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         children: [
           const SmartStudyCard(),
+          const SizedBox(height: 12),
+          _quickGridCard(context, '⚡ Exam Practice & Trends', [
+            _HubTile('🔢', 'Exam Rapid Drills', 'Series, Quadratic, %', () => const ExamRapidDrillScreen()),
+            _HubTile('🔤', 'Spellings & Pairs', 'Confusing & Phrasal', () => const EnglishDrillScreen()),
+            _HubTile('🟩', '84d Heatmap', 'Consistency & Graph', () => const StudyHeatmapScreen()),
+            _HubTile('🔊', 'Audio Revision', 'Hands-free listen', () => const AudioRevisionScreen()),
+          ]),
           if (RemoteFlags.on('feature_exam_boost')) ...[
             const SizedBox(height: 12),
             const ExamBoostCard(),
@@ -29,8 +100,7 @@ class SmartStudyHubScreen extends StatelessWidget {
   }
 }
 
-/// Home Grid 2: Study Tools (Badges, Study Timer, Saved Questions, Flashcards)
-/// + More Tools (My Notes, Important Days, Calculators, Exam Checklist).
+/// Home Grid: Study & Exam Tools
 class StudyToolsHubScreen extends StatelessWidget {
   const StudyToolsHubScreen({super.key});
 
@@ -40,11 +110,18 @@ class StudyToolsHubScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Study & Exam Tools')),
       body: ListView(
         padding: const EdgeInsets.all(14),
-        children: const [
-          StudyToolsCard(),
-          SizedBox(height: 12),
-          MoreToolsCard(),
-          SizedBox(height: 10),
+        children: [
+          const StudyToolsCard(),
+          const SizedBox(height: 12),
+          _quickGridCard(context, '✨ Extra Study Utilities', [
+            _HubTile('🎯', 'Multi-Exam Tracker', 'Countdowns & tasks', () => const MultiExamTrackerScreen()),
+            _HubTile('🔖', 'PDF Bookmarks', 'Saved page notes', () => const PdfBookmarksScreen()),
+            _HubTile('🖼️', 'Daily Study Card', 'Shareable PNG card', () => const DailyStudyCardScreen()),
+            _HubTile('🔊', 'Audio Revision', 'Listen hands-free', () => const AudioRevisionScreen()),
+          ]),
+          const SizedBox(height: 12),
+          const MoreToolsCard(),
+          const SizedBox(height: 10),
         ],
       ),
     );

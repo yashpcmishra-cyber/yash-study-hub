@@ -68,7 +68,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final avgScore = pctSum / records.length;
 
     // ---- last 10 tests, purane se naye (left -> right)
-    final last10 = records.take(10).toList().reversed.toList();
+    final last10 = records.take(10).toList();
 
     // ---- subject wise
     final bySubject = <String, _SubjectStat>{};

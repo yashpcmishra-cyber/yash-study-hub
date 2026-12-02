@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../app_colors.dart';
 import '../services/download_store.dart';
+import '../services/pdf_bookmark_store.dart';
 import '../widgets/space_background.dart';
 
 /// Downloads me save ki gayi PDF ko App ke andar, BINA INTERNET khol deta hai
@@ -361,7 +362,8 @@ class _DownloadedPdfViewerScreenState extends State<DownloadedPdfViewerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).maybePop()),
-              IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.zoom_out), onPressed: () => _zoom(-0.25)),
+              IconButton(tooltip: 'Bookmark page', icon: const Icon(Icons.bookmark_add_outlined), onPressed: () => PdfBookmarkStore.showSaveDialog(context, title: widget.item.title)),
+                IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.zoom_out), onPressed: () => _zoom(-0.25)),
               IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.zoom_in), onPressed: () => _zoom(0.25)),
             ],
           ),
@@ -382,6 +384,7 @@ class _DownloadedPdfViewerScreenState extends State<DownloadedPdfViewerScreen> {
           : AppBar(
               title: Text(widget.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               actions: [
+                IconButton(tooltip: 'Bookmark page', icon: const Icon(Icons.bookmark_add_outlined), onPressed: () => PdfBookmarkStore.showSaveDialog(context, title: widget.item.title)),
                 IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.zoom_out), onPressed: () => _zoom(-0.25)),
                 IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.zoom_in), onPressed: () => _zoom(0.25)),
               ],

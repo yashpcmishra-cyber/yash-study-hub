@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import 'analytics_screen.dart';
+import 'audio_revision_screen.dart';
 import 'backup_screen.dart';
-import 'global_search_screen.dart';
 import 'brain_warmup_screen.dart';
-import 'typing_test_screen.dart';
+import 'daily_study_card_screen.dart';
+import 'english_drill_screen.dart';
+import 'exam_rapid_drill_screen.dart';
+import 'global_search_screen.dart';
+import 'multi_exam_tracker_screen.dart';
+import 'pdf_bookmarks_screen.dart';
 import 'reading_mode_screen.dart';
 import 'study_heatmap_screen.dart';
 import 'study_timer_screen.dart';
+import 'typing_test_screen.dart';
 import 'vocab_revision_screen.dart';
 import 'weekly_planner_screen.dart';
 
-/// Web YSH PLUS ka "More Tools / और टूल्स" hub (saare 9 tools ek jagah).
+/// More Tools / और टूल्स hub (all 16 zero-Firestore local tools).
 class YshToolsHubScreen extends StatelessWidget {
   const YshToolsHubScreen({super.key});
 
@@ -19,12 +25,18 @@ class YshToolsHubScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tools = <_ToolDef>[
       _ToolDef('📈', 'Analytics / एनालिटिक्स', 'Mock test score, subject-wise accuracy, rank & percentile', () => const AnalyticsScreen()),
+      _ToolDef('🔢', 'Exam Rapid Drills', 'Number Series, Quadratic (x vs y), % / Squares / Cubes', () => const ExamRapidDrillScreen()),
+      _ToolDef('🔤', 'Spellings & Phrasal Verbs', 'Misspelled words, Confusing pairs & Phrasal verbs', () => const EnglishDrillScreen()),
+      _ToolDef('🟩', 'Heatmap & Score Trend', '84-day consistency heatmap + mock score graph', () => const StudyHeatmapScreen()),
+      _ToolDef('🎯', 'Multi-Exam Countdown', 'Multiple exam dates, days left & personal checklist', () => const MultiExamTrackerScreen()),
+      _ToolDef('🔊', 'Audio Revision Mode', 'Words, Phrasal Verbs & Notes sun kar revise karein', () => const AudioRevisionScreen()),
+      _ToolDef('🔖', 'PDF Page Bookmarks', 'Saved PDF page numbers aur quick margin notes', () => const PdfBookmarksScreen()),
+      _ToolDef('🖼️', 'Daily Study Card PNG', 'Apna daily progress card image share karein', () => const DailyStudyCardScreen()),
       _ToolDef('🗓️', 'Weekly Planner / प्लानर', 'Din ke hisab se study plan, timer se auto-tick', () => const WeeklyPlannerScreen()),
       _ToolDef('🍅', 'Pomodoro', '15–60 min focus timer, kisi bhi screen par chalta rahega', () => const StudyTimerScreen()),
       _ToolDef('⌨️', 'Typing Test / टाइपिंग टेस्ट', 'English & Hindi live WPM & accuracy', () => const TypingTestScreen()),
       _ToolDef('🧩', 'Brain Warm-up / ब्रेन वॉर्म-अप', 'Roz ka 2-min Number Series & logic challenge', () => const BrainWarmupScreen()),
-      _ToolDef('🔤', 'Vocab Revision / वोकैब', 'Spaced repetition se words yaad karein', () => const VocabRevisionScreen()),
-      _ToolDef('🟩', 'Study Heatmap / हीटमैप', 'Pichle 35 din ki padhai', () => const StudyHeatmapScreen()),
+      _ToolDef('📖', 'Vocab Revision / वोकैब', 'Spaced repetition se words yaad karein', () => const VocabRevisionScreen()),
       _ToolDef('🔎', 'Search / खोजें', 'Batch, video, PDF, mock ya notes khojein', () => const GlobalSearchScreen()),
       _ToolDef('🔆', 'Font & Reading Mode', 'Text size, Sepia aur Night mode', () => const ReadingModeScreen()),
       _ToolDef('📁', 'Backup / बैकअप', 'Progress ki file export / import', () => const BackupScreen()),

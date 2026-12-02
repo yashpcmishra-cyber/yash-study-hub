@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../utils/open_link.dart';
 import '../widgets/space_background.dart';
 import '../app_colors.dart';
+import '../services/pdf_bookmark_store.dart';
 import '../services/recent_store.dart';
 import '../services/download_store.dart';
 import 'downloads_screen.dart';
@@ -390,7 +391,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             children: [
               IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).maybePop()),
               if (widget.allowDownload) _downloadAction(),
-              IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: _reload),
+              IconButton(tooltip: 'Bookmark page', icon: const Icon(Icons.bookmark_add_outlined), onPressed: () => PdfBookmarkStore.showSaveDialog(context, title: widget.title)),
+                IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: _reload),
               if (widget.allowExternalOpen)
                 IconButton(
                   tooltip: 'Open outside the app',
@@ -417,6 +419,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               actions: [
                 if (widget.allowDownload) _downloadAction(),
+                IconButton(tooltip: 'Bookmark page', icon: const Icon(Icons.bookmark_add_outlined), onPressed: () => PdfBookmarkStore.showSaveDialog(context, title: widget.title)),
                 IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: _reload),
                 if (widget.allowExternalOpen)
                   IconButton(
