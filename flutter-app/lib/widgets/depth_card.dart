@@ -189,6 +189,11 @@ class _RaisedGlowPainter extends CustomPainter {
     );
     canvas.save();
     canvas.clipPath(outside);
+    // Crisp 3D clay bottom bevel edge (GPU-isolated, zero layout shift).
+    canvas.drawRRect(
+      rrect.shift(Offset(0, pressed ? 1 : 4)),
+      Paint()..color = light ? const Color(0xFFD4B233) : const Color(0xFF6E5910),
+    );
     canvas.drawRRect(
       rrect.shift(Offset(0, pressed ? 1 : 5)),
       Paint()

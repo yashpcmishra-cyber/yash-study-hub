@@ -155,21 +155,33 @@ class _NavItemState extends State<_NavItem> {
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
         child: AnimatedSlide(
-          offset: _pressed ? const Offset(0, 0.05) : Offset.zero,
-          duration: const Duration(milliseconds: 110),
+          offset: _pressed ? const Offset(0, 0.05) : (widget.active ? const Offset(0, -0.04) : Offset.zero),
+          duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(widget.icon, color: color, size: 20),
-              const SizedBox(height: 2),
-              Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600),
-              ),
-            ],
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            decoration: widget.active
+                ? BoxDecoration(
+                    color: Colors.white.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withOpacity(0.32), offset: const Offset(0, 3), blurRadius: 0),
+                    ],
+                  )
+                : null,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(widget.icon, color: color, size: 20),
+                const SizedBox(height: 2),
+                Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: color, fontSize: 10, fontWeight: widget.active ? FontWeight.w700 : FontWeight.w600),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -3,6 +3,7 @@ import '../app_colors.dart';
 import '../data/ahc_pyq_data.dart';
 import '../data/daily_gyan_data.dart';
 import '../services/share_service.dart';
+import '../services/tts_service.dart';
 
 /// Home ka "Aaj ka Gyaan" card:
 ///  - Word of the Day (Banking PO level) - Hindi meaning, example, synonyms, antonyms
@@ -19,7 +20,7 @@ class DailyGyanCard extends StatelessWidget {
 
   static int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
 
-  /// Har kitne din me ek AHC RO/ARO PYQ item aaye (2 = har doosre din,
+  /// Har kitne din me ek Curated Vocabulary item aaye (2 = har doosre din,
   /// 3 = har teesre din, 1 = roz, 0 = band). Baaki din normal Banking words.
   static const int _pyqEvery = 2;
 
@@ -69,12 +70,11 @@ class DailyGyanCard extends StatelessWidget {
   /// "word (pos)" ya OWS / idiom ke liye sirf "word".
   static String _head(GyanWord w) => _special(w) ? w.word : '${w.word} (${w.pos})';
 
-  /// Badge / share ke liye: "AHC RO/ARO PYQ · One Word Substitution · AHC RO 2019"
+  /// Clean category label (zero exam names).
   static String _pyqText(GyanWord w) {
-    final parts = <String>['AHC RO/ARO PYQ'];
-    if (_kindLabel(w).isNotEmpty) parts.add(_kindLabel(w));
-    if (w.src.isNotEmpty) parts.add(w.src);
-    return parts.join(' · ');
+    if (w.pos == 'OWS') return 'One Word Substitution';
+    if (w.pos == 'idiom') return 'Idiom & Phrase';
+    return 'Vocabulary';
   }
 
   /// Facts topic ke hisaab se ghul-mil kar: Science, Polity, History,
@@ -140,7 +140,7 @@ class DailyGyanCard extends StatelessWidget {
           ? '📖 One Word Substitution: ${w.word}'
           : (w.pos == 'idiom' ? '📖 Idiom: ${w.word}' : '📖 Word of the Day: ${w.word}'),
       first +
-          (w.src.isNotEmpty ? '🎯 ${_pyqText(w)}\n' : '') +
+          
           (w.syn.isNotEmpty ? 'Synonyms: ${w.syn.join(', ')}\n' : '') +
           (w.ant.isNotEmpty ? 'Antonyms: ${w.ant.join(', ')}\n' : '') +
           'Example: ${w.example}\n\n'
@@ -188,7 +188,7 @@ class DailyGyanCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text('${_head(w)} - ${w.hi}', style: TextStyle(color: AppC.accent, fontWeight: FontWeight.bold, fontSize: 14)),
           Text(w.en, style: TextStyle(color: AppC.text70, fontSize: 12.5)),
-          if (w.src.isNotEmpty) Text('🎯 ${_pyqText(w)}', style: TextStyle(color: AppC.accent, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          if (_special(w)) Text(_pyqText(w), style: TextStyle(color: AppC.accent, fontSize: 11.5, fontWeight: FontWeight.w600)),
           if (w.syn.isNotEmpty) Text('Syn: ${w.syn.join(', ')}', style: TextStyle(color: AppC.text70, fontSize: 12)),
           if (w.ant.isNotEmpty) Text('Ant: ${w.ant.join(', ')}', style: TextStyle(color: AppC.text70, fontSize: 12)),
           const SizedBox(height: 6),
@@ -200,17 +200,17 @@ class DailyGyanCard extends StatelessWidget {
   }
 
   Widget _pyqBadge(GyanWord w) {
-    if (w.src.isEmpty) return const SizedBox.shrink();
+    final lbl = w.pos == 'OWS' ? '📝 One Word Substitution' : (w.pos == 'idiom' ? '💬 Idiom & Phrase' : '✨ Vocabulary');
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
           color: AppC.accent.withOpacity(0.15),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppC.accent.withOpacity(0.5)),
+          border: Border.all(color: AppC.accent.withOpacity(0.45)),
         ),
-        child: Text('🎯 ${_pyqText(w)}', style: TextStyle(color: AppC.accent, fontSize: 11, fontWeight: FontWeight.w600)),
+        child: Text(lbl, style: TextStyle(color: AppC.accent, fontSize: 11, fontWeight: FontWeight.w600)),
       ),
     );
   }
@@ -260,6 +260,13 @@ class DailyGyanCard extends StatelessWidget {
               InkWell(
                 onTap: () => _share(context, w, f),
                 child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.share_outlined, size: 20, color: AppC.text70)),
+              ),
+              InkWell(
+                onTap: () {
+                  final syn = w.syn.isNotEmpty ? 'Synonyms: ${w.syn.join(', ')}. ' : '';
+                  TtsService.speak('${w.word}. ${w.en}. ${syn}Example: ${w.example}');
+                },
+                child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.volume_up_outlined, size: 20, color: AppC.text70)),
               ),
             ],
           ),
