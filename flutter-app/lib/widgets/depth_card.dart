@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../services/tap_blink_store.dart';
 
 /// A drop-in replacement for [Card] that adds a tactile "3D" feel: a soft
 /// drop-shadow gives it depth at rest, and on tap it sinks slightly (shadow
@@ -49,10 +51,32 @@ class DepthCard extends StatefulWidget {
 
 class _DepthCardState extends State<DepthCard> {
   bool _pressed = false;
+  TapBlinkColors? _blink;
+  Timer? _blinkTimer;
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    super.dispose();
+  }
 
   void _setPressed(bool value) {
     if (widget.onTap == null) return; // nothing tappable, no press feedback
-    setState(() => _pressed = value);
+    if (value) {
+      final b = TapBlinkStore.next(isLight: AppTheme.isLight);
+      _blinkTimer?.cancel();
+      if (b != null) {
+        _blinkTimer = Timer(const Duration(milliseconds: 210), () {
+          if (mounted) setState(() => _blink = null);
+        });
+      }
+      setState(() {
+        _pressed = true;
+        _blink = b;
+      });
+    } else {
+      setState(() => _pressed = false);
+    }
   }
 
   @override
@@ -61,9 +85,12 @@ class _DepthCardState extends State<DepthCard> {
     // Light theme me yellow glow safed par dikhta nahi, isliye halka blue glow.
     final glow = (widget.glowColor != null && isLight) ? const Color(0xFF3F5BD9) : widget.glowColor;
     final baseColor = widget.color ?? AppC.cardA80;
-    final cardColor = (_pressed && widget.pressBrighten > 0)
-        ? (Color.lerp(baseColor, isLight ? const Color(0xFF9FB0F5) : Colors.white, widget.pressBrighten) ?? baseColor)
-        : baseColor;
+    final blink = _blink;
+    final cardColor = blink != null
+        ? blink.bg
+        : ((_pressed && widget.pressBrighten > 0)
+            ? (Color.lerp(baseColor, isLight ? const Color(0xFF9FB0F5) : Colors.white, widget.pressBrighten) ?? baseColor)
+            : baseColor);
 
     Widget card = AnimatedContainer(
       duration: const Duration(milliseconds: 110),
@@ -92,7 +119,7 @@ class _DepthCardState extends State<DepthCard> {
                 stops: const [0.0, 0.5, 1.0],
               ),
         // Thin lit edge in the glow colour.
-        border: glow == null ? (isLight ? Border.all(color: AppC.line) : null) : Border.all(color: glow.withOpacity(_pressed ? 0.85 : 0.6), width: 1.4),
+        border: blink != null ? Border.all(color: blink.ring, width: 1.8) : (glow == null ? (isLight ? Border.all(color: AppC.line) : null) : Border.all(color: glow.withOpacity(_pressed ? 0.85 : 0.6), width: 1.4)),
         // Glow mode paints its shadow + glow OUTSIDE the card only (see
         // _RaisedGlowPainter), so nothing tints the inside of the card.
         boxShadow: glow != null

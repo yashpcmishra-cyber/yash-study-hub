@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../services/tap_blink_store.dart';
 
 class YshBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -135,10 +137,32 @@ class _NavItem extends StatefulWidget {
 
 class _NavItemState extends State<_NavItem> {
   bool _pressed = false;
+  TapBlinkColors? _blink;
+  Timer? _blinkTimer;
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    super.dispose();
+  }
 
   void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
+    if (value) {
+      final b = TapBlinkStore.next(isLight: AppTheme.isLight);
+      _blinkTimer?.cancel();
+      if (b != null) {
+        _blinkTimer = Timer(const Duration(milliseconds: 210), () {
+          if (mounted) setState(() => _blink = null);
+        });
+      }
+      setState(() {
+        _pressed = true;
+        _blink = b;
+      });
+    } else {
+      if (!_pressed) return;
+      setState(() => _pressed = false);
+    }
   }
 
   @override
@@ -160,15 +184,24 @@ class _NavItemState extends State<_NavItem> {
           curve: Curves.easeOut,
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            decoration: widget.active
+            decoration: _blink != null
                 ? BoxDecoration(
-                    color: Colors.white.withOpacity(0.14),
+                    color: _blink!.ring.withOpacity(0.35),
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _blink!.ring, width: 1.2),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.32), offset: const Offset(0, 3), blurRadius: 0),
+                      BoxShadow(color: _blink!.glow, blurRadius: 12, spreadRadius: 0),
                     ],
                   )
-                : null,
+                : (widget.active
+                    ? BoxDecoration(
+                        color: Colors.white.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.32), offset: const Offset(0, 3), blurRadius: 0),
+                        ],
+                      )
+                    : null),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
