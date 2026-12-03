@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../services/tap_blink_store.dart';
 
 /// Font size (85% - 150%) + Reading Mode (Normal / Sepia / Night).
 /// Web YSH PLUS 3 ke bilkul barabar.
@@ -9,10 +10,12 @@ class ReadingModeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([AppTheme.fontPercent, AppTheme.readMode, AppTheme.light]),
+      listenable: Listenable.merge([AppTheme.fontPercent, AppTheme.readMode, AppTheme.light, TapBlinkStore.mode]),
       builder: (context, _) {
         final f = AppTheme.fontPercent.value;
+        TapBlinkStore.ensureLoaded();
         final mode = AppTheme.readMode.value;
+        final blinkMode = TapBlinkStore.mode.value;
         final idx = AppTheme.fontSteps.indexOf(f);
         return Scaffold(
           appBar: AppBar(title: const Text('Font & Reading Mode')),
@@ -116,6 +119,40 @@ class ReadingModeScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppC.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppC.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '✨ 3D Tap Blink Color',
+                      style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _blinkChip('multi', '🌈 Multi-Color', blinkMode == 'multi'),
+                        _blinkChip('gold', '⚡ Gold', blinkMode == 'gold'),
+                        _blinkChip('cyan', '💎 Cyan Neon', blinkMode == 'cyan'),
+                        _blinkChip('off', 'Off', blinkMode == 'off'),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Kisi bhi Grid, Card ya Bottom Nav par fast tap karne par instant color blink style chunein (default: Multi-Color).',
+                      style: TextStyle(color: AppC.muted, fontSize: 12, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -139,6 +176,28 @@ class ReadingModeScreen extends StatelessWidget {
             color: active ? AppC.onGold : AppC.text,
             fontWeight: FontWeight.bold,
             fontSize: 13.5,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _blinkChip(String key, String label, bool active) {
+    return GestureDetector(
+      onTap: () => TapBlinkStore.setMode(key),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: active ? AppC.gold : AppC.card2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: active ? AppC.accent : AppC.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? AppC.onGold : AppC.text,
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
           ),
         ),
       ),
