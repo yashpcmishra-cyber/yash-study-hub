@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../app_globals.dart';
 
 // =============================================================================
 //  XpStore - XP (experience points) aur Level. Sab kuch sirf student ke phone me
@@ -145,21 +143,8 @@ class XpStore {
   }
 
   static void _flushToast() {
-    final xp = _pending;
-    final lv = _pendingLevel;
+    // Silent background XP: main screen ya Mock Test par +1 XP popup nahi dikhana.
     _pending = 0;
     _pendingLevel = 0;
-    if (xp <= 0) return;
-    try {
-      final messenger = appMessengerKey.currentState;
-      if (messenger == null) return;
-      final text = lv > 0 ? '⭐ +$xp XP  •  🎉 Level $lv! / लेवल $lv!' : '⭐ +$xp XP';
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(SnackBar(
-        content: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
-        duration: Duration(seconds: lv > 0 ? 3 : 2),
-        behavior: SnackBarBehavior.floating,
-      ));
-    } catch (_) {}
   }
 }
