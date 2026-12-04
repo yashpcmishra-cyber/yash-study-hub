@@ -17,6 +17,11 @@ import 'multi_exam_tracker_screen.dart';
 import 'pdf_bookmarks_screen.dart';
 import 'rc_speed_reader_screen.dart';
 import 'sound_mixer_screen.dart';
+import 'mini_di_screen.dart';
+import 'inequality_syllogism_screen.dart';
+import 'descriptive_lab_screen.dart';
+import 'visual_india_gk_screen.dart';
+import '../widgets/scratchpad_overlay.dart';
 
 Widget _quickGridCard(BuildContext context, String heading, List<_HubTile> items) {
   return Container(
@@ -95,6 +100,10 @@ class SmartStudyHubScreen extends StatelessWidget {
             _HubTile('🧩', 'GK Match Game', 'Parks, HQ, Polity', () => const GkMatchScreen()),
             _HubTile('📖', 'RC Speed Reader', 'WPM & Pacer', () => const RcSpeedReaderScreen()),
             _HubTile('🔊', 'Audio Revision', 'Hands-free listen', () => const AudioRevisionScreen()),
+            _HubTile('📊', 'Mini DI Trainer', 'Tables, Charts & 30s', () => const MiniDiScreen()),
+            _HubTile('⚖️', 'Inequality & Syllogism', '5-Opt Banking Drill', () => const InequalitySyllogismScreen()),
+            _HubTile('📄', 'Descriptive Lab', 'Essay & Letter 250w', () => const DescriptiveLabScreen()),
+            _HubTile('🗺️', 'Visual India GK', 'Interactive Map Quiz', () => const VisualIndiaGkScreen()),
           ]),
           if (RemoteFlags.on('feature_exam_boost')) ...[
             const SizedBox(height: 12),
@@ -127,6 +136,7 @@ class StudyToolsHubScreen extends StatelessWidget {
             _HubTile('🎯', 'Cutoff Simulator', 'Safe attempts calc', () => const CutoffSimulatorScreen()),
             _HubTile('🏆', '7-Day Challenge', 'Trophy unlock', () => const ChallengeScreen()),
             _HubTile('🎧', 'Sound Mixer', 'Rain & Lo-Fi mix', () => const SoundMixerScreen()),
+            _HubTile('✍️', 'Live Rough Sheet', 'On-screen Scratchpad', () => const ScratchpadScreen()),
           ]),
           const SizedBox(height: 12),
           const MoreToolsCard(),

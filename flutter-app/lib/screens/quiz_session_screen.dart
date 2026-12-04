@@ -4,6 +4,7 @@ import '../services/bookmark_store.dart';
 import '../services/mock_rank_service.dart';
 import '../widgets/di_image.dart';
 import '../widgets/score_share.dart';
+import '../widgets/scratchpad_overlay.dart';
 
 import '../app_colors.dart';
 
@@ -34,7 +35,14 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   bool _hindi = false;
   bool _finishing = false;
   bool _done = false;
-  Set<String> _saved = <String>{}; // ⭐ saved questions ki keys
+  Set<String> _saved = <String>{};
+  final _scratch = ScratchpadController(); // ⭐ saved questions ki keys
+
+  @override
+  void dispose() {
+    _scratch.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -116,6 +124,12 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
         title: Text('Leave the quiz? / क्विज़ बीच में छोड़ना है?', style: TextStyle(color: AppC.text, fontSize: 16)),
         content: Text('Your progress so far will not be saved. / अभी तक का प्रोग्रेस सेव नहीं होगा।', style: TextStyle(color: AppC.text70, fontSize: 13)),
         actions: [
+            if (!_done)
+              IconButton(
+                tooltip: 'Rough Sheet / Scratchpad',
+                icon: const Icon(Icons.draw_rounded),
+                onPressed: () => _scratch.toggle(),
+              ),
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Continue')),
           TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text('Exit', style: TextStyle(color: AppC.red))),
         ],
@@ -151,7 +165,14 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
               ),
           ],
         ),
-        body: _done ? _resultView() : _questionView(),
+        body: _done
+            ? _resultView()
+            : Stack(
+                children: [
+                  _questionView(),
+                  ScratchpadOverlay(controller: _scratch),
+                ],
+              ),
       ),
     );
   }

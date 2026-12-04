@@ -12,6 +12,7 @@ import 'mock_test_scorecard_screen.dart';
 import '../widgets/space_background.dart';
 import '../widgets/di_image.dart';
 import '../widgets/math_text.dart';
+import '../widgets/scratchpad_overlay.dart';
 
 import '../app_colors.dart';
 
@@ -45,6 +46,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
   DateTime _qEnteredAt = DateTime.now();
   final _fs = FirestoreService();
   final _identityController = TextEditingController();
+  final _scratch = ScratchpadController();
   Timer? _ticker;
 
   int _index = 0;
@@ -201,6 +203,7 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
   void dispose() {
     _ticker?.cancel();
     _identityController.dispose();
+    _scratch.dispose();
     // Test se bahar aate hi phone ki status/navigation bar wapas.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
     Future.microtask(() => spaceBackgroundPause.value--);
@@ -588,6 +591,16 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
           actions: [
             if (total > 0)
               IconButton(
+                tooltip: 'Rough Sheet / Scratchpad',
+                visualDensity: land ? VisualDensity.compact : null,
+                padding: land ? EdgeInsets.zero : null,
+                constraints: land ? const BoxConstraints(minWidth: 34, minHeight: 34) : null,
+                iconSize: land ? 20 : null,
+                icon: const Icon(Icons.draw_rounded),
+                onPressed: () => _scratch.toggle(),
+              ),
+            if (total > 0)
+              IconButton(
                 tooltip: 'Questions',
                 visualDensity: land ? VisualDensity.compact : null,
                 padding: land ? EdgeInsets.zero : null,
@@ -621,7 +634,12 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
         ),
         body: total == 0
             ? Center(child: Text('This test has no questions yet', style: TextStyle(color: AppC.muted)))
-            : (land ? _landscapeBody(total) : _body(total)),
+            : Stack(
+                children: [
+                  land ? _landscapeBody(total) : _body(total),
+                  ScratchpadOverlay(controller: _scratch),
+                ],
+              ),
       ),
       ),
     );
