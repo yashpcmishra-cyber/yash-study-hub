@@ -526,6 +526,7 @@ class StudentModel {
   final DateTime? createdAt;
   // Notification ke liye chune hue exams (topic ids, jaise exam_bank_po)
   final List<String> exams;
+  final String customExam;
 
   StudentModel({
     required this.uid,
@@ -538,6 +539,7 @@ class StudentModel {
     this.profileComplete = false,
     this.createdAt,
     this.exams = const [],
+    this.customExam = '',
   });
 
   factory StudentModel.fromMap(String uid, Map<String, dynamic> m) => StudentModel(
@@ -551,6 +553,7 @@ class StudentModel {
         profileComplete: m['profileComplete'] == true,
         createdAt: _dt(m['createdAt']),
         exams: m['exams'] is List ? (m['exams'] as List).map((e) => e.toString()).toList() : const [],
+        customExam: (m['customExam'] ?? '').toString(),
       );
 
   Map<String, dynamic> toMap() => {
@@ -562,6 +565,7 @@ class StudentModel {
         'qualification': qualification,
         'profileComplete': profileComplete,
         'exams': exams,
+        'customExam': customExam,
       };
 
   StudentModel copyWith({
@@ -572,6 +576,7 @@ class StudentModel {
     String? qualification,
     bool? profileComplete,
     List<String>? exams,
+    String? customExam,
   }) =>
       StudentModel(
         uid: uid,
@@ -584,6 +589,7 @@ class StudentModel {
         profileComplete: profileComplete ?? this.profileComplete,
         createdAt: createdAt,
         exams: exams ?? this.exams,
+        customExam: customExam ?? this.customExam,
       );
 }
 
