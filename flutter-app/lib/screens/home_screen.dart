@@ -15,7 +15,10 @@ import '../services/firestore_service.dart';
 import '../services/queries_service.dart';
 import '../services/query_seen_store.dart';
 import '../services/recent_store.dart';
+import '../services/aspirant_store.dart';
+import '../services/auto_time_tracker.dart';
 import '../services/study_store.dart';
+import 'aspirant_id_card_screen.dart';
 import '../models/models.dart';
 import '../models/query_model.dart';
 import '../utils/open_link.dart';
@@ -77,7 +80,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late Stream<ContentUpdates> _updatesStream; // red dots on Mock / PDF / Video / Batches tiles
   late Stream<DateTime> _notifTimeStream; // red dot on the bell
   ContentUpdates? _updates; // latest values (null until loaded from Firebase)
-  String _studentName = ''; // for the "Hello! Welcome ..." line
+  String _studentName = ''; // for the Smart Greeting card
+  String _dreamExam = '';
+  bool _greetDotSeen = false;
+  bool _greetTipOpen = false;
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
   Map<String, dynamic>? _resumeData;
   List<RecentItem> _recentItems = const <RecentItem>[];
@@ -217,9 +223,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ContentSeenStore.load();
     // Remote Config badle (feature on/off) to tiles dobara bane.
     RemoteFlags.changes.addListener(_onSeenChanged);
-    // Jisne abhi tak exam nahi chuna usse ek baar poochho (notifications ke liye).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ExamTopics.askIfNeeded(context);
+    AutoTimeTracker.instance.start();
+    AutoTimeTracker.instance.setCategory('study');
+    AspirantStore.changes.addListener(_loadDreamExam);
+    _loadDreamExam();
+    // First-open Welcome + Dream Exam modal (+20 Bonus XP), else notification exam picker.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final shown = await _checkWelcomeModal();
+      if (!shown && mounted) {
+        ExamTopics.askIfNeeded(context);
+      }
     });
     _loadStudentName();
     _loadQuizDone();
@@ -247,6 +261,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     RemoteFlags.changes.removeListener(_onSeenChanged);
     StudyStore.changes.removeListener(_loadQuizDone);
     RecentStore.changes.removeListener(_loadResumeAndRecent);
+    AspirantStore.changes.removeListener(_loadDreamExam);
     super.dispose();
   }
 
@@ -255,9 +270,105 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // (no network, no write).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    AutoTimeTracker.instance.setForeground(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) _fs.pingAppActive(uid);
+  }
+
+  Future<void> _loadDreamExam() async {
+    final dr = await AspirantStore.getDreamExam();
+    if (mounted && dr != _dreamExam) setState(() => _dreamExam = dr);
+  }
+
+  Future<bool> _checkWelcomeModal() async {
+    if (await AspirantStore.isWelcomed()) return false;
+    if (!mounted) return false;
+    await _loadStudentName();
+    if (!mounted) return false;
+    final nm = _studentName.isEmpty ? 'Aspirant' : _studentName;
+    final manualCtrl = TextEditingController();
+    final picked = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppC.card,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('🎉', style: TextStyle(fontSize: 38)),
+              const SizedBox(height: 6),
+              Text('Welcome, $nm!', textAlign: TextAlign.center, style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(height: 6),
+              Text(
+                'Apna Dream Exam chunein — aapka personal Aspirant ID Card & +20 Welcome Bonus XP turant unlock ho jayega!',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppC.muted, fontSize: 12.5),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: kDreamExamList.map((ex) {
+                  return ActionChip(
+                    label: Text('🎯 $ex', style: TextStyle(color: AppC.text, fontSize: 11.5)),
+                    backgroundColor: AppC.card2,
+                    onPressed: () => Navigator.of(ctx).pop(ex),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: manualCtrl,
+                      maxLength: 55,
+                      style: TextStyle(color: AppC.text, fontSize: 13),
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        hintText: 'Ya apna exam khud likhein…',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                    onPressed: () => Navigator.of(ctx).pop(manualCtrl.text.trim()),
+                    child: const Text('Save'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(''),
+                child: const Text('Skip for now / बाद में चुनें'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    manualCtrl.dispose();
+    final exam = (picked ?? '').trim();
+    await AspirantStore.completeWelcome(exam);
+    await _loadDreamExam();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            exam.isNotEmpty
+                ? '🎉 Welcome! Target set: $exam (+20 Bonus XP)'
+                : '🎉 Welcome to Yash Study Hub! (+20 Bonus XP)',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+    return true;
   }
 
   // The saved "seen" times changed (a screen was opened) -> redraw the dots.
@@ -278,6 +389,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (i == 2) _seenGrid('pdfs');
     setState(() => _tab = i);
     // Analytics: bottom tabs bhi 'screens' ki ginti mein aate hain.
+    const tabCats = ['study', 'videos', 'pdf', 'study', 'study'];
+    if (i >= 0 && i < tabCats.length) AutoTimeTracker.instance.setCategory(tabCats[i]);
     const tabNames = ['HomeTab', 'VideosTab', 'PdfLibraryTab', 'CurrentAffairsTab', 'ProfileTab'];
     if (i >= 0 && i < tabNames.length) AppMonitor.screen(tabNames[i]);
   }
@@ -484,22 +597,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     children: [
                       if (!isLight) header,
 
-                      // Greeting (between logo/title row and the banner)
-                      if (_studentName.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: 'Hello! Welcome ', style: TextStyle(color: AppC.text70, fontWeight: FontWeight.w500)),
-                                TextSpan(text: _studentName, style: TextStyle(color: AppC.accent, fontWeight: FontWeight.bold)),
-                              ],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14.5),
-                          ),
-                        ),
+                      // Smart Time-Based Greeting Card + Reminder Dot + Aspirant ID Card button
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                        child: _smartGreetingCard(),
+                      ),
 
                       // Banner carousel (16:9, auto-scroll) — admin-managed.
                       if (banners.isNotEmpty)
@@ -538,6 +640,141 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           },
         );
       },
+    );
+  }
+
+  Widget _smartGreetingCard() {
+    final hr = DateTime.now().hour;
+    final String emoji;
+    final String greet;
+    final String tip;
+    if (hr >= 5 && hr < 12) {
+      emoji = '☀️';
+      greet = 'Good Morning';
+      tip = 'Naya din, naya target — aaj ka goal crack karein!';
+    } else if (hr >= 12 && hr < 17) {
+      emoji = '🌤️';
+      greet = 'Good Afternoon';
+      tip = 'Dopahar ka 15-min revision rank badha deta hai!';
+    } else if (hr >= 17 && hr < 22) {
+      emoji = '🌆';
+      greet = 'Good Evening';
+      tip = 'Shaam ka ek Mock Test ya Daily Quiz lagayein!';
+    } else {
+      emoji = '🌙';
+      greet = 'Late Night Warrior';
+      tip = 'Shant raat ki mehnat sabse zyada yaad rehti hai!';
+    }
+    final nm = _studentName.isEmpty ? 'Aspirant' : _studentName;
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppC.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppC.line),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: '$emoji $greet, ', style: TextStyle(color: AppC.text, fontWeight: FontWeight.w800)),
+                          TextSpan(text: '$nm!', style: TextStyle(color: AppC.accent, fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    if (_dreamExam.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '🎯 $_dreamExam',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppC.accent, fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (!_greetDotSeen) ...[
+                InkWell(
+                  onTap: () => setState(() {
+                    _greetDotSeen = true;
+                    _greetTipOpen = true;
+                  }),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppC.card2,
+                      border: Border.all(color: AppC.line),
+                    ),
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AspirantIdCardScreen())),
+                borderRadius: BorderRadius.circular(99),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppC.card2,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: AppC.line),
+                  ),
+                  child: Text('🪪 ID Card', style: TextStyle(color: AppC.text, fontSize: 11.5, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_greetTipOpen)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppC.card,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppC.line),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$emoji Reminder: $tip',
+                    style: TextStyle(color: AppC.text, fontSize: 12),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close, size: 16, color: AppC.muted),
+                  onPressed: () => setState(() => _greetTipOpen = false),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app_colors.dart';
+import '../services/aspirant_store.dart';
 
 class _TargetExam {
   final String id;
@@ -39,7 +40,7 @@ class MultiExamTrackerScreen extends StatefulWidget {
 
 class _MultiExamTrackerScreenState extends State<MultiExamTrackerScreen> {
   static const String _prefKey = 'ysh_multi_exams_v1';
-  static const List<String> _presets = ['IBPS PO', 'SBI Clerk', 'SSC CGL', 'UPSSSC', 'RRB NTPC'];
+  static const List<String> _presets = kDreamExamList;
   final TextEditingController _nameCtrl = TextEditingController();
   DateTime _pickedDate = DateTime.now().add(const Duration(days: 30));
   int _hrs = 4;

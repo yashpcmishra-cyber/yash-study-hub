@@ -5,13 +5,18 @@ import '../widgets/exam_boost_card.dart';
 import '../widgets/more_tools_card.dart';
 import '../widgets/smart_study_card.dart';
 import '../widgets/study_tools_card.dart';
+import 'alphabet_trainer_screen.dart';
 import 'audio_revision_screen.dart';
+import 'challenge_screen.dart';
+import 'cutoff_simulator_screen.dart';
 import 'daily_study_card_screen.dart';
 import 'english_drill_screen.dart';
 import 'exam_rapid_drill_screen.dart';
+import 'gk_match_screen.dart';
 import 'multi_exam_tracker_screen.dart';
 import 'pdf_bookmarks_screen.dart';
-import 'study_heatmap_screen.dart';
+import 'rc_speed_reader_screen.dart';
+import 'sound_mixer_screen.dart';
 
 Widget _quickGridCard(BuildContext context, String heading, List<_HubTile> items) {
   return Container(
@@ -83,10 +88,12 @@ class SmartStudyHubScreen extends StatelessWidget {
         children: [
           const SmartStudyCard(),
           const SizedBox(height: 12),
-          _quickGridCard(context, '⚡ Exam Practice & Trends', [
+          _quickGridCard(context, '⚡ Exam Practice & Drills', [
             _HubTile('🔢', 'Exam Rapid Drills', 'Series, Quadratic, %', () => const ExamRapidDrillScreen()),
             _HubTile('🔤', 'Spellings & Pairs', 'Confusing & Phrasal', () => const EnglishDrillScreen()),
-            _HubTile('🟩', '84d Heatmap', 'Consistency & Graph', () => const StudyHeatmapScreen()),
+            _HubTile('🔤', 'Alphabet Trainer', 'A=1..Z=26 & A↔Z', () => const AlphabetTrainerScreen()),
+            _HubTile('🧩', 'GK Match Game', 'Parks, HQ, Polity', () => const GkMatchScreen()),
+            _HubTile('📖', 'RC Speed Reader', 'WPM & Pacer', () => const RcSpeedReaderScreen()),
             _HubTile('🔊', 'Audio Revision', 'Hands-free listen', () => const AudioRevisionScreen()),
           ]),
           if (RemoteFlags.on('feature_exam_boost')) ...[
@@ -117,7 +124,9 @@ class StudyToolsHubScreen extends StatelessWidget {
             _HubTile('🎯', 'Multi-Exam Tracker', 'Countdowns & tasks', () => const MultiExamTrackerScreen()),
             _HubTile('🔖', 'PDF Bookmarks', 'Saved page notes', () => const PdfBookmarksScreen()),
             _HubTile('🖼️', 'Daily Study Card', 'Shareable PNG card', () => const DailyStudyCardScreen()),
-            _HubTile('🔊', 'Audio Revision', 'Listen hands-free', () => const AudioRevisionScreen()),
+            _HubTile('🎯', 'Cutoff Simulator', 'Safe attempts calc', () => const CutoffSimulatorScreen()),
+            _HubTile('🏆', '7-Day Challenge', 'Trophy unlock', () => const ChallengeScreen()),
+            _HubTile('🎧', 'Sound Mixer', 'Rain & Lo-Fi mix', () => const SoundMixerScreen()),
           ]),
           const SizedBox(height: 12),
           const MoreToolsCard(),
