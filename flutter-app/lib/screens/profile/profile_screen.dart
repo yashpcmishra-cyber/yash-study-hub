@@ -4,7 +4,10 @@ import '../../app_globals.dart';
 import '../../models/models.dart';
 import '../../services/account_service.dart';
 import '../../data/notify_topics.dart';
+import '../../services/aspirant_store.dart';
 import '../../services/auth_service.dart';
+import '../../services/auto_time_tracker.dart';
+import '../auto_time_usage_screen.dart';
 import '../../services/exam_topics.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/open_link.dart';
@@ -44,6 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _name = TextEditingController();
   final _district = TextEditingController();
   final _qualOther = TextEditingController();
+  final _customExam = TextEditingController();
+  int _totalUsageSec = 0;
   String? _state;
   String? _gender;
   String? _qualification;
@@ -65,6 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _name.dispose();
     _district.dispose();
     _qualOther.dispose();
+    _customExam.dispose();
     super.dispose();
   }
 
@@ -80,6 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _state = profile.state.isNotEmpty ? profile.state : null;
           _gender = profile.gender.isNotEmpty ? profile.gender : null;
           _exams = List<String>.from(profile.exams);
+          if (profile.customExam.isNotEmpty) _customExam.text = profile.customExam;
           if (profile.qualification.isNotEmpty) {
             if (kQualifications.contains(profile.qualification)) {
               _qualification = profile.qualification;
@@ -95,6 +102,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     // Cloud mein exams na mile to is phone par saved choice lo.
     if (_exams.isEmpty) _exams = List<String>.from(await ExamTopics.load());
+    if (_customExam.text.trim().isEmpty) {
+      final dr = await AspirantStore.getDreamExam();
+      if (dr.isNotEmpty) _customExam.text = dr;
+    }
+    _totalUsageSec = await AutoTimeTracker.totalUsageSeconds();
     if (!mounted) return;
     setState(() => _loading = false);
   }
@@ -107,8 +119,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _error = 'Please fill in all fields. / सारी जानकारी भरें।');
       return;
     }
-    if (widget.isSetup && _exams.isEmpty) {
-      setState(() => _error = 'Please choose at least one exam. / कम से कम एक परीक्षा चुनें।');
+    final cex = _customExam.text.trim();
+    if (widget.isSetup && _exams.isEmpty && cex.isEmpty) {
+      setState(() => _error = 'Please choose or type at least one exam. / कम से कम एक परीक्षा चुनें या लिखें।');
       return;
     }
     setState(() {
@@ -128,9 +141,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         qualification: qual,
         profileComplete: true,
         exams: _exams,
+        customExam: cex.length > 55 ? cex.substring(0, 55) : cex,
       ));
       // Exam topics (notifications) badlo - sirf tab jab student ne chuna/badla ho.
       if (widget.isSetup || _examsTouched) await ExamTopics.setExams(_exams, syncCloud: false);
+      if (cex.isNotEmpty) {
+        await AspirantStore.setDreamExam(cex.length > 55 ? cex.substring(0, 55) : cex);
+      } else if (_exams.isNotEmpty) {
+        final lbl = examLabelForTopic(_exams.first);
+        if (lbl != null && lbl.isNotEmpty) await AspirantStore.setDreamExam(lbl);
+      }
       await syncLocalStudentIdentity(_email, name);
       if (!mounted) return;
       if (widget.isSetup) {
@@ -338,6 +358,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               }),
                             ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AutoTimeUsageScreen())),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppC.card2,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppC.line),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('⏱️ Total Time Usage (Auto-tracked)', style: TextStyle(color: AppC.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                              Text(AutoTimeTracker.fmtUsage(_totalUsageSec), style: TextStyle(color: AppC.accent, fontWeight: FontWeight.bold, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _customExam,
+                        maxLength: 55,
+                        style: TextStyle(color: AppC.text),
+                        decoration: _dec('Other / Manual exam (optional) / अन्य परीक्षा', Icons.edit_note_outlined).copyWith(
+                          counterText: '',
+                          hintText: 'Apna exam khud likhein… (e.g. NDA, State PCS)',
+                        ),
                       ),
                       if (_error != null)
                         Padding(
