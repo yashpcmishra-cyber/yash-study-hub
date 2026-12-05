@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/study_store.dart';
 import '../widgets/state_views.dart';
+import '../widgets/study_corner_card.dart';
 
 import '../app_colors.dart';
 
@@ -47,7 +48,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
       body: records == null
           ? const LoadingView()
           : records.isEmpty
-              ? const EmptyView('No data yet.\nTake a Mock Test or Daily Quiz \u2014 your analysis will show up here.\n\nअभी कोई डेटा नहीं है।\nकोई मॉक टेस्ट या डेली क्विज़ दीजिए, फिर एनालिसिस यहाँ दिखेगा।')
+              ? ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: const [
+                    StudyCornerCard(),
+                    SizedBox(height: 18),
+                    EmptyView('No data yet.\nTake a Mock Test or Daily Quiz \u2014 your analysis will show up here.\n\nअभी कोई डेटा नहीं है।\nकोई मॉक टेस्ट या डेली क्विज़ दीजिए, फिर एनालिसिस यहाँ दिखेगा।'),
+                  ],
+                )
               : _content(records),
     );
   }
@@ -89,6 +97,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const StudyCornerCard(),
+          const SizedBox(height: 14),
           Row(children: [
             _tile('Tests', '${records.length}', AppC.text),
             const SizedBox(width: 8),

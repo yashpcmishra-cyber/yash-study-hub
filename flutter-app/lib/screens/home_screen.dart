@@ -26,7 +26,7 @@ import '../widgets/bottom_nav.dart';
 import '../widgets/depth_card.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
-import '../widgets/study_corner_card.dart';
+import '../widgets/soft_gold_shimmer.dart';
 import '../widgets/daily_gyan_card.dart';
 import 'downloads_screen.dart';
 import 'home_grids_hub_screen.dart';
@@ -70,7 +70,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // is not re-subscribed again and again. Pull-to-refresh recreates them.
   late Stream<AppConfigModel> _cfgStream;
   late Stream<List<BannerModel>> _bannersStream;
-  late Stream<List<VideoModel>> _latestVideosStream;
   // FEWER READS: this fallback list is created only when the Home strip really needs it
   // (appConfig/latestVideos empty). Before, it was downloaded (up to 50 docs) on every Home open.
   Stream<List<VideoModel>>? _fallbackVideosStreamCache;
@@ -91,7 +90,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _initStreams({bool force = false}) {
     _cfgStream = _fs.streamAppConfig();
     _bannersStream = _fs.streamBanners(cache: true, force: force);
-    _latestVideosStream = _fs.streamLatestVideos();
     _fallbackVideosStreamCache = null; // created lazily, see _fallbackVideosStream
     _updatesStream = _fs.streamContentUpdates();
     _notifTimeStream = _fs.streamLatestNotificationTime();
@@ -224,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Remote Config badle (feature on/off) to tiles dobara bane.
     RemoteFlags.changes.addListener(_onSeenChanged);
     AutoTimeTracker.instance.start();
-    AutoTimeTracker.instance.setCategory('study');
+    AutoTimeTracker.instance.setTabState(active: false, category: 'study');
     AspirantStore.changes.addListener(_loadDreamExam);
     _loadDreamExam();
     // First-open Welcome + Dream Exam modal (+20 Bonus XP), else notification exam picker.
@@ -390,7 +388,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _tab = i);
     // Analytics: bottom tabs bhi 'screens' ki ginti mein aate hain.
     const tabCats = ['study', 'videos', 'pdf', 'study', 'study'];
-    if (i >= 0 && i < tabCats.length) AutoTimeTracker.instance.setCategory(tabCats[i]);
+    const tabActive = [false, true, true, true, false];
+    if (i >= 0 && i < tabCats.length) AutoTimeTracker.instance.setTabState(active: tabActive[i], category: tabCats[i]);
     const tabNames = ['HomeTab', 'VideosTab', 'PdfLibraryTab', 'CurrentAffairsTab', 'ProfileTab'];
     if (i >= 0 && i < tabNames.length) AppMonitor.screen(tabNames[i]);
   }
@@ -894,13 +893,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           out.add(card(_SocialRotator(cfg: cfg)));
           break;
         case 'streak':
-          out.add(card(const StudyCornerCard()));
+          out.add(card(const HomeMultiExamsCard()));
           break;
         case 'daily_gyan':
           out.add(card(const DailyGyanCard()));
           break;
         case 'youtube':
-          out.addAll(_youtubeSection(cfg));
+          // YouTube strip removed from Home (Videos tab already in Bottom Nav)
           break;
       }
     }
@@ -1000,79 +999,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  // YouTube auto-fetch section (header + horizontal video strip).
-  List<Widget> _youtubeSection(AppConfigModel cfg) {
-    return [
-      _sectionHeader(
-        'YouTube Videos',
-        actionLabel: 'Channel',
-        onAction: () => openExternalLink(context, cfg.youtubeUrl),
-      ),
-      SizedBox(
-        height: 130,
-        child: StreamBuilder<List<VideoModel>>(
-          stream: _latestVideosStream,
-          builder: (context, latestSnap) {
-            final latest = latestSnap.data ?? <VideoModel>[];
-            if (latest.isNotEmpty) return _videoStrip(context, latest);
-            return StreamBuilder<List<VideoModel>>(
-              stream: _fallbackVideosStream,
-              builder: (context, snap) {
-                if (snap.hasError) return _stripMessage('Could not load videos.');
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                final videos = snap.data!;
-                if (videos.isEmpty) return _stripMessage('New videos will show up here.');
-                return _videoStrip(context, videos);
-              },
-            );
-          },
-        ),
-      ),
-    ];
-  }
-
-  Widget _videoStrip(BuildContext context, List<VideoModel> videos) {
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      itemCount: videos.length,
-      itemBuilder: (context, i) {
-        final v = videos[i];
-        return DepthCard(
-          onTap: () => openExternalLink(context, v.youtubeLink),
-          margin: const EdgeInsets.only(right: 10),
-          pressScale: 0.93,
-          pressBrighten: 0.08,
-          child: SizedBox(
-            width: 140,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                v.thumbUrl != null && v.thumbUrl!.isNotEmpty
-                    ? SafeNetImage(
-                        url: v.thumbUrl!,
-                        height: 78,
-                        width: 140,
-                        fit: BoxFit.cover,
-                        cacheWidth: 420,
-                        placeholder: (context) => Container(height: 78, width: 140, color: AppC.soft, alignment: Alignment.center, child: const Text('▶️', style: TextStyle(fontSize: 26))),
-                        error: (context) => Container(height: 78, width: 140, color: AppC.soft, alignment: Alignment.center, child: const Text('▶️', style: TextStyle(fontSize: 26))),
-                      )
-                    : Container(height: 78, color: AppC.soft, alignment: Alignment.center, child: const Text('▶️', style: TextStyle(fontSize: 26))),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppC.text, fontSize: 11.5)),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _quickAccessCard(String emoji, String label, VoidCallback onTap, {bool dot = false}) {
-    final card = DepthCard(
+    final phase = ((label.hashCode.abs() % 10) / 10.0);
+    final card = SoftGoldShimmer(
+      borderRadius: 14,
+      phaseOffset: phase,
+      child: DepthCard(
       onTap: onTap,
       margin: EdgeInsets.zero,
       pressScale: 0.93,
@@ -1093,6 +1025,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
+    ),
     );
     if (!dot) return card;
     // Red dot (top-right corner) = something new the student has not opened yet.
