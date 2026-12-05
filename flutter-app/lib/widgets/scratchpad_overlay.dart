@@ -16,7 +16,7 @@ class ScratchpadController extends ChangeNotifier {
   bool _sideMode = false;
   bool _eraser = false;
   double _penWidth = 2.6;
-  double _opacity = 0.50;
+  double _opacity = 0.45;
   int _colorIndex = 0; // 0 = auto primary ink, 1 = red, 2 = green, 3 = yellow
   final List<_Stroke> _strokes = <_Stroke>[];
   _Stroke? _active;
@@ -143,8 +143,9 @@ class _ScratchPainter extends CustomPainter {
   bool shouldRepaint(covariant _ScratchPainter oldDelegate) => true;
 }
 
-/// Live Rough Sheet overlay — Phone Portrait, Phone Landscape, Tablet aur PC
-/// sab par bina kisi bottom-right instruction clutter ke clean draw hota hai.
+/// Live Rough Sheet overlay — Scaffold ke upar Stack me place hota hai taaki
+/// toolbar seedhe AppBar ke upar align ho (Question / Option A kabhi na chhipe!)
+/// aur right side par "✕ Hide" hamesha pinned rahe (kabhi cut na ho!).
 class ScratchpadOverlay extends StatelessWidget {
   final ScratchpadController controller;
   const ScratchpadOverlay({super.key, required this.controller});
@@ -223,7 +224,7 @@ class ScratchpadOverlay extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(7),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: isLand ? 8 : 9, vertical: isLand ? 4 : 5),
+          padding: EdgeInsets.symmetric(horizontal: isLand ? 7 : 8, vertical: isLand ? 4 : 5),
           decoration: BoxDecoration(
             color: bg ?? (active ? AppC.gold : Colors.white.withAlpha(36)),
             borderRadius: BorderRadius.circular(7),
@@ -237,7 +238,7 @@ class ScratchpadOverlay extends StatelessWidget {
             label,
             style: TextStyle(
               color: bg != null ? Colors.white : (active ? AppC.onGold : Colors.white),
-              fontSize: 11.5,
+              fontSize: isLand ? 11 : 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -247,66 +248,82 @@ class ScratchpadOverlay extends StatelessWidget {
 
     return Container(
       color: AppC.navy,
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: isLand ? 4 : 6),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            const Text('✍️ Rough', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-            const SizedBox(width: 8),
-            for (var i = 0; i < colors.length; i++) ...[
-              GestureDetector(
-                onTap: () => controller.setColor(i),
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    color: colors[i],
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: (!controller.eraser && controller.colorIndex == i) ? AppC.gold : Colors.white54,
-                      width: (!controller.eraser && controller.colorIndex == i) ? 2.5 : 1.5,
+      child: SafeArea(
+        bottom: false,
+        left: true,
+        right: true,
+        top: !controller.sideMode || isLand,
+        child: SizedBox(
+          height: isLand ? 38 : 48,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < colors.length; i++)
+                          GestureDetector(
+                            onTap: () => controller.setColor(i),
+                            child: Container(
+                              width: isLand ? 20 : 22,
+                              height: isLand ? 20 : 22,
+                              margin: const EdgeInsets.only(right: 5),
+                              decoration: BoxDecoration(
+                                color: colors[i],
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: (!controller.eraser && controller.colorIndex == i) ? AppC.gold : Colors.white54,
+                                  width: (!controller.eraser && controller.colorIndex == i) ? 2.4 : 1.4,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 2),
+                        chipBtn('Thin', !controller.eraser && controller.penWidth <= 3, () => controller.setPenWidth(2.6)),
+                        const SizedBox(width: 4),
+                        chipBtn('Thick', !controller.eraser && controller.penWidth > 3, () => controller.setPenWidth(6.0)),
+                        const SizedBox(width: 4),
+                        chipBtn('🧽 Erase', controller.eraser, controller.toggleEraser),
+                        const SizedBox(width: 4),
+                        chipBtn('↩ Undo', false, controller.undo),
+                        const SizedBox(width: 4),
+                        chipBtn('🗑 Clear', false, controller.clear),
+                        const SizedBox(width: 4),
+                        chipBtn(controller.sideMode ? '⬜ Full' : '◧ Side', controller.sideMode, controller.toggleSideMode),
+                        const SizedBox(width: 5),
+                        const Text('Bg', style: TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                        SizedBox(
+                          width: 60,
+                          height: 26,
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                            ),
+                            child: Slider(
+                              value: controller.opacity,
+                              min: 0.15,
+                              max: 0.95,
+                              activeColor: AppC.gold,
+                              inactiveColor: Colors.white30,
+                              onChanged: controller.setOpacity,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ],
-            chipBtn('Thin', !controller.eraser && controller.penWidth <= 3, () => controller.setPenWidth(2.6)),
-            const SizedBox(width: 5),
-            chipBtn('Thick', !controller.eraser && controller.penWidth > 3, () => controller.setPenWidth(6.0)),
-            const SizedBox(width: 5),
-            chipBtn('🧽 Eraser', controller.eraser, controller.toggleEraser),
-            const SizedBox(width: 5),
-            chipBtn('↩ Undo', false, controller.undo),
-            const SizedBox(width: 5),
-            chipBtn('🗑 Clear', false, controller.clear),
-            const SizedBox(width: 5),
-            chipBtn(controller.sideMode ? '⬜ Full' : '◧ Side', controller.sideMode, controller.toggleSideMode),
-            const SizedBox(width: 6),
-            const Text('Bg', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
-            SizedBox(
-              width: 74,
-              height: 28,
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 3,
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                ),
-                child: Slider(
-                  value: controller.opacity,
-                  min: 0.15,
-                  max: 0.95,
-                  activeColor: AppC.gold,
-                  inactiveColor: Colors.white30,
-                  onChanged: controller.setOpacity,
-                ),
-              ),
+                const SizedBox(width: 6),
+                // Pinned right: NEVER cuts off on any screen width!
+                chipBtn('✕ Hide', false, () => controller.toggle(false), bg: const Color(0xFFD32F2F)),
+              ],
             ),
-            const SizedBox(width: 4),
-            chipBtn('✕ Hide', false, () => controller.toggle(false), bg: const Color(0xFFD32F2F)),
-          ],
+          ),
         ),
       ),
     );
@@ -339,21 +356,21 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppC.bg,
-      appBar: AppBar(
-        title: const Text('✍️ Live Rough Sheet'),
-        actions: [
-          IconButton(
-            tooltip: 'Toggle Rough Sheet',
-            icon: const Icon(Icons.draw_rounded),
-            onPressed: () => _ctrl.toggle(),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: AppC.bg,
+          appBar: AppBar(
+            title: const Text('✍️ Live Rough Sheet'),
+            actions: [
+              IconButton(
+                tooltip: 'Toggle Rough Sheet',
+                icon: const Icon(Icons.draw_rounded),
+                onPressed: () => _ctrl.toggle(),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          Center(
+          body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -379,9 +396,9 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
               ),
             ),
           ),
-          ScratchpadOverlay(controller: _ctrl),
-        ],
-      ),
+        ),
+        ScratchpadOverlay(controller: _ctrl),
+      ],
     );
   }
 }
