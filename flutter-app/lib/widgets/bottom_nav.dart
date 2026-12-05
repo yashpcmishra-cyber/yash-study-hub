@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import 'soft_gold_shimmer.dart';
 import '../services/tap_blink_store.dart';
 
 class YshBottomNav extends StatelessWidget {
@@ -43,11 +44,14 @@ class YshBottomNav extends StatelessWidget {
     // Profile replaces it at the right end of the bar.
     // Rang (navy / dark) SafeArea ke BAHAR hai, taaki gesture-bar wali jagah
     // me bhi patti ka rang aaye (light theme me wahan safed patti nahi dikhti).
-    return Container(
-      decoration: BoxDecoration(
-        color: AppC.navBar,
-        border: Border(top: BorderSide(color: AppC.navLine)),
-      ),
+    return SoftGoldShimmer(
+      borderRadius: 0,
+      isNav: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppC.navBar,
+          border: Border(top: BorderSide(color: AppC.navLine)),
+        ),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -62,6 +66,7 @@ class YshBottomNav extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
