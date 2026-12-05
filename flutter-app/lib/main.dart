@@ -10,6 +10,7 @@ import 'firebase_options.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/app_monitor.dart';
+import 'services/auto_time_tracker.dart';
 import 'services/exam_topics.dart';
 import 'services/firestore_service.dart';
 import 'services/remote_flags.dart';
@@ -204,7 +205,7 @@ class YashStudyHubApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       navigatorKey: appNavigatorKey,
       scaffoldMessengerKey: appMessengerKey,
-      navigatorObservers: [AppMonitor.observer], // Analytics: screen views
+      navigatorObservers: [AppMonitor.observer, AutoTimeTracker.observer], // Analytics: screen views
       // Space background poori app ke peeche (taare, chaand, asteroids).
       // Screens ka background transparent hai, isliye ye sab par dikhta hai.
       // Light theme me ye saaf safed background ban jaata hai.
