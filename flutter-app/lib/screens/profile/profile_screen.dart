@@ -8,6 +8,7 @@ import '../../services/aspirant_store.dart';
 import '../../services/auth_service.dart';
 import '../../services/auto_time_tracker.dart';
 import '../auto_time_usage_screen.dart';
+import '../reading_mode_screen.dart';
 import '../../services/exam_topics.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/open_link.dart';
@@ -375,6 +376,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Text('⏱️ Total Time Usage (Auto-tracked)', style: TextStyle(color: AppC.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
                               Text(AutoTimeTracker.fmtUsage(_totalUsageSec), style: TextStyle(color: AppC.accent, fontWeight: FontWeight.bold, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReadingModeScreen())),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppC.card2,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppC.line),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('🎨 Font, Reading, 3D Blink & Shimmer', style: TextStyle(color: AppC.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 2),
+                                    Text('Text size, Sepia/Night, Tap Blink & Shimmer presets', style: TextStyle(color: AppC.muted, fontSize: 11)),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right, color: AppC.accent, size: 20),
                             ],
                           ),
                         ),
