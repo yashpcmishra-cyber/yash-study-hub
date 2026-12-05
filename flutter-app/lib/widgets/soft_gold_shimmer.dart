@@ -5,8 +5,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_colors.dart';
 import '../screens/multi_exam_tracker_screen.dart';
 
-/// Lightweight pure-Flutter Soft Gold Shimmer sweep (no star/diamond icons,
-/// respects MediaQuery.disableAnimations, 0 Firestore reads/writes).
+/// Local SharedPreferences store for Home Grid & Bottom Nav shimmer preset.
+/// Modes: 'pastel' (Ultra-Light) | 'aurora' (Soft Aurora) | 'pearl' (Thin Pearl) | 'off'
+class ShimmerStore {
+  ShimmerStore._();
+  static const String _prefKey = 'ysh_shimmer_preset';
+  static final ValueNotifier<String> mode = ValueNotifier<String>('pastel');
+  static bool _loaded = false;
+
+  static Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getString(_prefKey);
+      if (v == 'pastel' || v == 'aurora' || v == 'pearl' || v == 'off') {
+        mode.value = v!;
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> setMode(String next) async {
+    final clean = (next == 'pastel' || next == 'aurora' || next == 'pearl' || next == 'off') ? next : 'pastel';
+    mode.value = clean;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_prefKey, clean);
+    } catch (_) {}
+  }
+}
+
+/// Lightweight pure-Flutter Multicolour Shimmer sweep (3 light presets + Off,
+/// no star/diamond icons, keeps DepthCard 3D shadow unclipped, 0 Firestore).
 class SoftGoldShimmer extends StatefulWidget {
   final Widget child;
   final double borderRadius;
@@ -31,9 +62,10 @@ class _SoftGoldShimmerState extends State<SoftGoldShimmer> with SingleTickerProv
   @override
   void initState() {
     super.initState();
+    ShimmerStore.ensureLoaded();
     _ctrl = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.isNav ? 4800 : 5200),
+      duration: Duration(milliseconds: widget.isNav ? 5000 : 5400),
     )..repeat();
   }
 
@@ -48,42 +80,74 @@ class _SoftGoldShimmerState extends State<SoftGoldShimmer> with SingleTickerProv
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduce) return widget.child;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: Stack(
-        children: [
-          widget.child,
-          Positioned.fill(
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(widget.borderRadius),
             child: IgnorePointer(
               child: AnimatedBuilder(
-                animation: _ctrl,
+                animation: Listenable.merge([_ctrl, ShimmerStore.mode]),
                 builder: (context, _) {
+                  final preset = ShimmerStore.mode.value;
+                  if (preset == 'off') return const SizedBox.shrink();
+
                   final t = (_ctrl.value + widget.phaseOffset) % 1.0;
-                  // Pause 60% of cycle, then glide smoothly across the remaining 40%
                   if (t < 0.60) return const SizedBox.shrink();
-                  final p = (t - 0.60) / 0.40; // 0.0 -> 1.0
-                  final x = -1.4 + p * 2.8; // -1.4 -> +1.4
-                  final isLight = AppTheme.effectiveLight;
-                  final goldTint = widget.isNav
-                      ? const Color(0x28FFD400)
-                      : (isLight ? const Color(0x38FFD400) : const Color(0x24FFFF29));
-                  final core = widget.isNav
-                      ? const Color(0x3DFFFFFF)
-                      : (isLight ? const Color(0x99FFFFFF) : const Color(0x4DFFFFFF));
+                  final p = (t - 0.60) / 0.40;
+                  final x = -1.4 + p * 2.8;
+
+                  List<Color> colors;
+                  List<double> stops;
+                  double span = 0.42;
+
+                  if (preset == 'aurora') {
+                    // Soft Aurora: slightly richer pastel rainbow (still clean & readable)
+                    colors = const [
+                      Colors.transparent,
+                      Color(0x266366F1),
+                      Color(0x26EC4899),
+                      Color(0x2AFACC15),
+                      Color(0x2614B8A6),
+                      Colors.transparent,
+                    ];
+                    stops = const [0.0, 0.24, 0.44, 0.60, 0.78, 1.0];
+                    span = 0.48;
+                  } else if (preset == 'pearl') {
+                    // Thin Pearl: delicate narrow iridescent silk beam
+                    colors = const [
+                      Colors.transparent,
+                      Color(0x2438BDF8),
+                      Color(0x26C084FC),
+                      Color(0x24FBBF24),
+                      Colors.transparent,
+                    ];
+                    stops = const [0.0, 0.36, 0.50, 0.64, 1.0];
+                    span = 0.26;
+                  } else {
+                    // Ultra-Light Pastel (default — whisper-soft ~11% opacity)
+                    colors = const [
+                      Colors.transparent,
+                      Color(0x1C38BDF8),
+                      Color(0x1CF472B6),
+                      Color(0x1EFACC15),
+                      Color(0x1C34D399),
+                      Colors.transparent,
+                    ];
+                    stops = const [0.0, 0.24, 0.44, 0.60, 0.78, 1.0];
+                    span = 0.44;
+                  }
 
                   return DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        begin: Alignment(x - 0.35, -0.6),
-                        end: Alignment(x + 0.35, 0.6),
-                        colors: [
-                          Colors.transparent,
-                          goldTint,
-                          core,
-                          goldTint,
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 0.32, 0.5, 0.68, 1.0],
+                        begin: Alignment(x - span, -0.6),
+                        end: Alignment(x + span, 0.6),
+                        colors: colors,
+                        stops: stops,
                       ),
                     ),
                   );
@@ -91,8 +155,8 @@ class _SoftGoldShimmerState extends State<SoftGoldShimmer> with SingleTickerProv
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
