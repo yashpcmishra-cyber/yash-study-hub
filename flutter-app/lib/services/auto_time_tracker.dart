@@ -99,7 +99,17 @@ class AutoTimeTracker {
     }
   }
 
-  static String formatDuration(int sec) {
+  static Future<int> todayUsageSeconds() async {
+    try {
+      final now = DateTime.now();
+      final k = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      return await StudyTimeStore.secondsOn(k);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static String fmtUsage(int sec) {
     if (sec < 60) return '${sec}s';
     final m = sec ~/ 60;
     if (m < 60) return '$m min';
@@ -107,6 +117,8 @@ class AutoTimeTracker {
     final rem = m % 60;
     return rem == 0 ? '${h}h' : '${h}h ${rem}m';
   }
+
+  static String formatDuration(int sec) => fmtUsage(sec);
 }
 
 class _AutoTimeRouteObserver extends NavigatorObserver {
@@ -179,7 +191,7 @@ class _AutoTimeRouteObserver extends NavigatorObserver {
         el.visitChildren((child) => scan(child, depth + 1));
       }
 
-      final ctx = route.subtreeContext;
+      final ctx = route is ModalRoute ? route.subtreeContext : null;
       if (ctx is Element) scan(ctx, 0);
 
       if (found == null) {
