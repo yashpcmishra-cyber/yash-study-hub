@@ -17,7 +17,6 @@ import 'global_search_screen.dart';
 import 'multi_exam_tracker_screen.dart';
 import 'pdf_bookmarks_screen.dart';
 import 'rc_speed_reader_screen.dart';
-import 'reading_mode_screen.dart';
 import 'sound_mixer_screen.dart';
 import 'study_heatmap_screen.dart';
 import 'study_timer_screen.dart';
@@ -54,7 +53,6 @@ class YshToolsHubScreen extends StatelessWidget {
       _ToolDef('🖼️', 'Daily Study Card PNG', 'Apna daily progress card image share karein', () => const DailyStudyCardScreen()),
       _ToolDef('🍅', 'Pomodoro Timer', '15–60 min focus timer, kisi bhi screen par chalta rahega', () => const StudyTimerScreen()),
       _ToolDef('🔎', 'Search / खोजें', 'Batch, video, PDF, mock ya notes khojein', () => const GlobalSearchScreen()),
-      _ToolDef('🔆', 'Font, Reading & 3D Blink', 'Text size, Sepia/Night mode & 3D tap blink color', () => const ReadingModeScreen()),
       _ToolDef('📁', 'Backup / बैकअप', 'Progress ki file export / import', () => const BackupScreen()),
     ];
 

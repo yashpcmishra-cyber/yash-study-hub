@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../services/tap_blink_store.dart';
+import '../widgets/soft_gold_shimmer.dart';
 
 /// Font size (85% - 150%) + Reading Mode (Normal / Sepia / Night).
 /// Web YSH PLUS 3 ke bilkul barabar.
@@ -10,15 +11,17 @@ class ReadingModeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([AppTheme.fontPercent, AppTheme.readMode, AppTheme.light, TapBlinkStore.mode]),
+      listenable: Listenable.merge([AppTheme.fontPercent, AppTheme.readMode, AppTheme.light, TapBlinkStore.mode, ShimmerStore.mode]),
       builder: (context, _) {
         final f = AppTheme.fontPercent.value;
         TapBlinkStore.ensureLoaded();
+        ShimmerStore.ensureLoaded();
         final mode = AppTheme.readMode.value;
         final blinkMode = TapBlinkStore.mode.value;
+        final shimmerMode = ShimmerStore.mode.value;
         final idx = AppTheme.fontSteps.indexOf(f);
         return Scaffold(
-          appBar: AppBar(title: const Text('Font & Reading Mode')),
+          appBar: AppBar(title: const Text('Font, Reading & Effects')),
           body: ListView(
             padding: const EdgeInsets.all(14),
             children: [
@@ -153,6 +156,40 @@ class ReadingModeScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppC.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppC.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '🌈 Home Grid & Bottom Nav Shimmer',
+                      style: TextStyle(color: AppC.text, fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _shimmerChip('pastel', '🌈 Ultra-Light', shimmerMode == 'pastel'),
+                        _shimmerChip('aurora', '✨ Soft Aurora', shimmerMode == 'aurora'),
+                        _shimmerChip('pearl', '🫧 Thin Pearl', shimmerMode == 'pearl'),
+                        _shimmerChip('off', 'Off', shimmerMode == 'off'),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Homescreen ki Grid tiles aur Bottom Nav par halka multicolour shimmer style chunein (default: Ultra-Light).',
+                      style: TextStyle(color: AppC.muted, fontSize: 12, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -185,6 +222,28 @@ class ReadingModeScreen extends StatelessWidget {
   Widget _blinkChip(String key, String label, bool active) {
     return GestureDetector(
       onTap: () => TapBlinkStore.setMode(key),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: active ? AppC.gold : AppC.card2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: active ? AppC.accent : AppC.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? AppC.onGold : AppC.text,
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _shimmerChip(String key, String label, bool active) {
+    return GestureDetector(
+      onTap: () => ShimmerStore.setMode(key),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
