@@ -244,7 +244,9 @@ class _MiniDiScreenState extends State<MiniDiScreen> {
     final q = _qs[_qi];
     final wide = MediaQuery.of(context).size.width >= 760;
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       backgroundColor: AppC.bg,
       appBar: AppBar(
         title: const Text('📊 Mini DI Speed Trainer'),
@@ -261,9 +263,7 @@ class _MiniDiScreenState extends State<MiniDiScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          ListView(
+      body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
               Wrap(
@@ -293,9 +293,9 @@ class _MiniDiScreenState extends State<MiniDiScreen> {
               ],
             ],
           ),
-          ScratchpadOverlay(controller: _scratch),
-        ],
       ),
+        ScratchpadOverlay(controller: _scratch),
+      ],
     );
   }
 

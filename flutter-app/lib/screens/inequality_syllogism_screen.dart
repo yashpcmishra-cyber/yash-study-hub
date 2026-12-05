@@ -216,7 +216,9 @@ class _InequalitySyllogismScreenState extends State<InequalitySyllogismScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 600;
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       backgroundColor: AppC.bg,
       appBar: AppBar(
         title: const Text('⚖️ Inequality & Syllogism'),
@@ -228,9 +230,7 @@ class _InequalitySyllogismScreenState extends State<InequalitySyllogismScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          ListView(
+      body: ListView(
             padding: const EdgeInsets.all(14),
             children: [
               Row(
@@ -303,9 +303,9 @@ class _InequalitySyllogismScreenState extends State<InequalitySyllogismScreen> {
               ],
             ],
           ),
-          ScratchpadOverlay(controller: _scratch),
-        ],
       ),
+        ScratchpadOverlay(controller: _scratch),
+      ],
     );
   }
 

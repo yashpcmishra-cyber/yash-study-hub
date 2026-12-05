@@ -148,7 +148,9 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
         final leave = await _confirmLeave();
         if (leave && mounted) Navigator.of(context).pop();
       },
-      child: Scaffold(
+      child: Stack(
+        children: [
+          Scaffold(
         appBar: AppBar(
           title: Text(widget.title, style: const TextStyle(fontSize: 16)),
           actions: [
@@ -165,14 +167,10 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
               ),
           ],
         ),
-        body: _done
-            ? _resultView()
-            : Stack(
-                children: [
-                  _questionView(),
-                  ScratchpadOverlay(controller: _scratch),
-                ],
-              ),
+        body: _done ? _resultView() : _questionView(),
+          ),
+          ScratchpadOverlay(controller: _scratch),
+        ],
       ),
     );
   }

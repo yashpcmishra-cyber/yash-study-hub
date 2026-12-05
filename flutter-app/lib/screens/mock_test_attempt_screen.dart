@@ -552,7 +552,9 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
           }
           return KeyEventResult.ignored;
         },
-        child: Scaffold(
+        child: Stack(
+          children: [
+            Scaffold(
         backgroundColor: AppC.bg,
         appBar: AppBar(
           // Landscape: slim bar carries title + Q/marks/answered + timer +
@@ -634,13 +636,11 @@ class _MockTestAttemptScreenState extends State<MockTestAttemptScreen> {
         ),
         body: total == 0
             ? Center(child: Text('This test has no questions yet', style: TextStyle(color: AppC.muted)))
-            : Stack(
-                children: [
-                  land ? _landscapeBody(total) : _body(total),
-                  ScratchpadOverlay(controller: _scratch),
-                ],
-              ),
-      ),
+            : (land ? _landscapeBody(total) : _body(total)),
+            ),
+            ScratchpadOverlay(controller: _scratch),
+          ],
+        ),
       ),
     );
   }
