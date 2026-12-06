@@ -27,6 +27,7 @@ import '../widgets/depth_card.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
 import '../widgets/soft_gold_shimmer.dart';
+import '../widgets/festival_welcome_card.dart';
 import '../widgets/daily_gyan_card.dart';
 import 'downloads_screen.dart';
 import 'home_grids_hub_screen.dart';
@@ -80,9 +81,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late Stream<DateTime> _notifTimeStream; // red dot on the bell
   ContentUpdates? _updates; // latest values (null until loaded from Firebase)
   String _studentName = ''; // for the Smart Greeting card
-  String _dreamExam = '';
-  bool _greetDotSeen = false;
-  bool _greetTipOpen = false;
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
   Map<String, dynamic>? _resumeData;
   List<RecentItem> _recentItems = const <RecentItem>[];
@@ -223,8 +221,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     RemoteFlags.changes.addListener(_onSeenChanged);
     AutoTimeTracker.instance.start();
     AutoTimeTracker.instance.setTabState(active: false, category: 'study');
-    AspirantStore.changes.addListener(_loadDreamExam);
-    _loadDreamExam();
     // First-open Welcome + Dream Exam modal (+20 Bonus XP), else notification exam picker.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -259,7 +255,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     RemoteFlags.changes.removeListener(_onSeenChanged);
     StudyStore.changes.removeListener(_loadQuizDone);
     RecentStore.changes.removeListener(_loadResumeAndRecent);
-    AspirantStore.changes.removeListener(_loadDreamExam);
     super.dispose();
   }
 
@@ -272,11 +267,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) _fs.pingAppActive(uid);
-  }
-
-  Future<void> _loadDreamExam() async {
-    final dr = await AspirantStore.getDreamExam();
-    if (mounted && dr != _dreamExam) setState(() => _dreamExam = dr);
   }
 
   Future<bool> _checkWelcomeModal() async {
@@ -353,7 +343,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     manualCtrl.dispose();
     final exam = (picked ?? '').trim();
     await AspirantStore.completeWelcome(exam);
-    await _loadDreamExam();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -596,9 +585,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     children: [
                       if (!isLight) header,
 
-                      // Smart Time-Based Greeting Card + Reminder Dot + Aspirant ID Card button
+                      // Slim Cinematic 3D Festival & Celebration Welcome Card + ID Card button
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                         child: _smartGreetingCard(),
                       ),
 
@@ -643,137 +632,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _smartGreetingCard() {
-    final hr = DateTime.now().hour;
-    final String emoji;
-    final String greet;
-    final String tip;
-    if (hr >= 5 && hr < 12) {
-      emoji = '☀️';
-      greet = 'Good Morning';
-      tip = 'Naya din, naya target — aaj ka goal crack karein!';
-    } else if (hr >= 12 && hr < 17) {
-      emoji = '🌤️';
-      greet = 'Good Afternoon';
-      tip = 'Dopahar ka 15-min revision rank badha deta hai!';
-    } else if (hr >= 17 && hr < 22) {
-      emoji = '🌆';
-      greet = 'Good Evening';
-      tip = 'Shaam ka ek Mock Test ya Daily Quiz lagayein!';
-    } else {
-      emoji = '🌙';
-      greet = 'Late Night Warrior';
-      tip = 'Shant raat ki mehnat sabse zyada yaad rehti hai!';
-    }
-    final nm = _studentName.isEmpty ? 'Aspirant' : _studentName;
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppC.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppC.line),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: '$emoji $greet, ', style: TextStyle(color: AppC.text, fontWeight: FontWeight.w800)),
-                          TextSpan(text: '$nm!', style: TextStyle(color: AppC.accent, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    if (_dreamExam.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '🎯 $_dreamExam',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AppC.accent, fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              if (!_greetDotSeen) ...[
-                InkWell(
-                  onTap: () => setState(() {
-                    _greetDotSeen = true;
-                    _greetTipOpen = true;
-                  }),
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppC.card2,
-                      border: Border.all(color: AppC.line),
-                    ),
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFEF4444),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AspirantIdCardScreen())),
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppC.card2,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: AppC.line),
-                  ),
-                  child: Text('🪪 ID Card', style: TextStyle(color: AppC.text, fontSize: 11.5, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_greetTipOpen)
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppC.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppC.line),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '$emoji Reminder: $tip',
-                    style: TextStyle(color: AppC.text, fontSize: 12),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.close, size: 16, color: AppC.muted),
-                  onPressed: () => setState(() => _greetTipOpen = false),
-                ),
-              ],
-            ),
-          ),
-      ],
+    return FestivalWelcomeCard(
+      studentName: _studentName,
+      onOpenIdCard: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AspirantIdCardScreen()),
+      ),
     );
   }
 
