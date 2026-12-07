@@ -654,12 +654,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> with SingleTickerPr
         children: [
           _statsTopBar(),
           const SizedBox(height: 4),
+          _registeredCard(),
           _activePhonesCard(),
           _openedCard(),
           _trendCard(),
           _windowsCard(),
           _anyDateCard(),
-          _registeredCard(),
           _installsCard(),
         ],
       ),
