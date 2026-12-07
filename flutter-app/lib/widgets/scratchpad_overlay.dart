@@ -17,7 +17,7 @@ class ScratchpadController extends ChangeNotifier {
   bool _eraser = false;
   double _penWidth = 2.6;
   double _opacity = 0.45;
-  int _colorIndex = 0; // 0 = auto primary ink, 1 = red, 2 = green, 3 = yellow
+  int _colorIndex = 0; // 0 = adaptive blue ink, 1 = red, 2 = green, 3 = yellow
   final List<_Stroke> _strokes = <_Stroke>[];
   _Stroke? _active;
 
@@ -38,7 +38,7 @@ class ScratchpadController extends ChangeNotifier {
       case 3:
         return const Color(0xFFFFD400);
       default:
-        return AppTheme.effectiveLight ? const Color(0xFF0B1240) : Colors.white;
+        return AppTheme.effectiveLight ? const Color(0xFF1D4ED8) : const Color(0xFF60A5FA);
     }
   }
 
@@ -211,7 +211,7 @@ class ScratchpadOverlay extends StatelessWidget {
   }
 
   Widget _toolbar(BuildContext context, bool isLand) {
-    final primarySwatch = AppTheme.effectiveLight ? const Color(0xFF0B1240) : Colors.white;
+    final primarySwatch = AppTheme.effectiveLight ? const Color(0xFF1D4ED8) : const Color(0xFF60A5FA);
     final colors = <Color>[
       primarySwatch,
       const Color(0xFFE53935),
