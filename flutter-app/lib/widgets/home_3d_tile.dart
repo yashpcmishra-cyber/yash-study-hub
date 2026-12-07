@@ -51,7 +51,7 @@ class Home3dTile extends StatefulWidget {
 }
 
 class _Home3dTileState extends State<Home3dTile>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static bool _sessionWaved = false;
 
   bool _pressed = false;
@@ -68,6 +68,7 @@ class _Home3dTileState extends State<Home3dTile>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _doWave = !_sessionWaved;
     if (_doWave) {
       _waveCtrl = AnimationController(
@@ -125,7 +126,20 @@ class _Home3dTileState extends State<Home3dTile>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_fxCtrl == null) return;
+    if (state == AppLifecycleState.resumed) {
+      final reduce = mounted && MediaQuery.disableAnimationsOf(context);
+      if (!reduce && !_fxCtrl!.isAnimating) _fxCtrl!.repeat();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      if (_fxCtrl!.isAnimating) _fxCtrl!.stop();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _waveCtrl?.dispose();
     _fxCtrl?.dispose();
     super.dispose();
@@ -263,8 +277,8 @@ class _Home3dTileState extends State<Home3dTile>
     }
 
     final squircle = Container(
-      width: 44,
-      height: 44,
+      width: 42,
+      height: 42,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -381,28 +395,31 @@ class _Home3dTileState extends State<Home3dTile>
                 ),
               ),
 
-            // Icon + Label
+            // Icon + Label (overflow-proof on compact 72px phones & large system font sizes)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  squircle,
-                  const SizedBox(height: 5),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: AppC.text,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.1,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      squircle,
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: AppC.text,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.1,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
 
