@@ -25,6 +25,7 @@ import '../utils/open_link.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
+import '../widgets/soft_gold_shimmer.dart';
 import '../widgets/festival_welcome_card.dart';
 import '../widgets/home_3d_tile.dart';
 import '../widgets/daily_gyan_card.dart';
