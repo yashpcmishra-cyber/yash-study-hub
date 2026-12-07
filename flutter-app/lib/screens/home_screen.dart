@@ -23,11 +23,10 @@ import '../models/models.dart';
 import '../models/query_model.dart';
 import '../utils/open_link.dart';
 import '../widgets/bottom_nav.dart';
-import '../widgets/depth_card.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/net_image.dart';
-import '../widgets/soft_gold_shimmer.dart';
 import '../widgets/festival_welcome_card.dart';
+import '../widgets/home_3d_tile.dart';
 import '../widgets/daily_gyan_card.dart';
 import 'downloads_screen.dart';
 import 'home_grids_hub_screen.dart';
@@ -81,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late Stream<DateTime> _notifTimeStream; // red dot on the bell
   ContentUpdates? _updates; // latest values (null until loaded from Firebase)
   String _studentName = ''; // for the Smart Greeting card
+  int _themeSpinTurns = 0;
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
   Map<String, dynamic>? _resumeData;
   List<RecentItem> _recentItems = const <RecentItem>[];
@@ -528,12 +528,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               IconButton(
                                 tooltip: AppTheme.isLight ? 'Dark theme' : 'Light theme',
                                 visualDensity: VisualDensity.compact,
-                                icon: Icon(
-                                  AppTheme.isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                                  color: const Color(0xFFFFFF29),
-                                  size: 24,
+                                icon: AnimatedRotation(
+                                  turns: _themeSpinTurns.toDouble(),
+                                  duration: const Duration(milliseconds: 520),
+                                  curve: Curves.easeOutBack,
+                                  child: Icon(
+                                    AppTheme.isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                                    color: const Color(0xFFFFFF29),
+                                    size: 24,
+                                  ),
                                 ),
-                                onPressed: () => AppTheme.toggle(),
+                                onPressed: () {
+                                  setState(() => _themeSpinTurns++);
+                                  AppTheme.toggle();
+                                },
                               ),
                             StreamBuilder<DateTime>(
                               stream: _notifTimeStream,
@@ -619,7 +627,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (!isLight) return homeList;
                 return Column(
                   children: [
-                    Container(width: double.infinity, color: AppC.appBar, child: header),
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF070B5C), Color(0xFF10178A), Color(0xFF1621A8)],
+                        ),
+                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0A1060).withAlpha(66),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: header,
+                    ),
                     Expanded(child: homeList),
                   ],
                 );
@@ -862,53 +888,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  static const List<String> _tileOrder = [
+    'Mock Tests',
+    'PDF Library',
+    'Free MCQs',
+    'Paid Batches',
+    'My Course',
+    'Queries',
+    'Daily Quiz',
+    'Smart Revision',
+    'Progress',
+    'Downloads',
+    'Mistake Book',
+    'Pocket Formulas',
+    'More Tools',
+    'Smart Study',
+    'Study Tools',
+  ];
+
   Widget _quickAccessCard(String emoji, String label, VoidCallback onTap, {bool dot = false}) {
-    final phase = ((label.hashCode.abs() % 10) / 10.0);
-    final card = SoftGoldShimmer(
-      borderRadius: 14,
-      phaseOffset: phase,
-      child: DepthCard(
+    final idx = _tileOrder.indexOf(label);
+    return Home3dTile(
+      label: label,
       onTap: onTap,
-      margin: EdgeInsets.zero,
-      pressScale: 0.93,
-      pressBrighten: 0.08,
-      color: AppC.tile, // black + blue mix tile (opaque, grey nahi dikhega)
-      glowColor: const Color(0xFFFFE81F), // neon yellow border + glow
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 26)),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, maxLines: 1, style: TextStyle(color: AppC.text, fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
-          ),
-        ],
-      ),
-    ),
-    );
-    if (!dot) return card;
-    // Red dot (top-right corner) = something new the student has not opened yet.
-    return Stack(
-      children: [
-        Positioned.fill(child: card),
-        Positioned(
-          top: 8,
-          right: 8,
-          child: Container(
-            width: 13,
-            height: 13,
-            decoration: BoxDecoration(
-              color: Colors.red,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppC.tile, width: 2),
-            ),
-          ),
-        ),
-      ],
+      dot: dot,
+      index: idx >= 0 ? idx : 0,
     );
   }
 }
