@@ -9,6 +9,7 @@ Color _ha(Color c, double op) =>
 enum _TileCat { blue, gold, teal, violet }
 
 class _CatStyle {
+  final List<Color> tileBg;
   final Color border;
   final Color bevel;
   final Color shadow;
@@ -17,6 +18,7 @@ class _CatStyle {
   final Color sqShadow;
 
   const _CatStyle({
+    required this.tileBg,
     required this.border,
     required this.bevel,
     required this.shadow,
@@ -60,10 +62,7 @@ class _Home3dTileState extends State<Home3dTile>
   AnimationController? _fxCtrl;
 
   bool get _isPaidBatches => widget.label == 'Paid Batches';
-  bool get _isSmartStudy => widget.label == 'Smart Study';
-  bool get _isFormulas => widget.label == 'Pocket Formulas';
-  bool get _needsFx =>
-      _isPaidBatches || _isSmartStudy || _isFormulas || widget.dot;
+  bool get _needsFx => true;
 
   @override
   void initState() {
@@ -88,7 +87,7 @@ class _Home3dTileState extends State<Home3dTile>
     if (_needsFx) {
       _fxCtrl = AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 3200),
+        duration: const Duration(milliseconds: 3600),
       );
     }
   }
@@ -99,7 +98,7 @@ class _Home3dTileState extends State<Home3dTile>
     if (_needsFx && _fxCtrl == null) {
       _fxCtrl = AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 3200),
+        duration: const Duration(milliseconds: 3600),
       );
       final reduce = MediaQuery.disableAnimationsOf(context);
       if (!reduce) _fxCtrl!.repeat();
@@ -169,6 +168,7 @@ class _Home3dTileState extends State<Home3dTile>
       case _TileCat.blue:
         return light
             ? _CatStyle(
+                tileBg: const [Colors.white, Color(0xFFFAFBFD)],
                 border: _ha(const Color(0xFF3B82F6), 0.36),
                 bevel: const Color(0xFF93C5FD),
                 shadow: _ha(const Color(0xFF2563EB), 0.14),
@@ -177,16 +177,18 @@ class _Home3dTileState extends State<Home3dTile>
                 sqShadow: _ha(const Color(0xFF2563EB), 0.18),
               )
             : _CatStyle(
-                border: _ha(const Color(0xFF60A5FA), 0.42),
-                bevel: const Color(0xFF1E3A8A),
-                shadow: _ha(Colors.black, 0.45),
-                sqBg: const [Color(0xFF1E3A8A), Color(0xFF172554)],
-                sqBorder: _ha(const Color(0xFF60A5FA), 0.42),
-                sqShadow: _ha(Colors.black, 0.42),
+                tileBg: const [Color(0xFF131F42), Color(0xFF0C142E)],
+                border: _ha(const Color(0xFF60A5FA), 0.78),
+                bevel: const Color(0xFF2563EB),
+                shadow: _ha(const Color(0xFF3B82F6), 0.24),
+                sqBg: const [Color(0xFFF0F9FF), Color(0xFFBAE6FD)],
+                sqBorder: Colors.white,
+                sqShadow: _ha(const Color(0xFF38BDF8), 0.38),
               );
       case _TileCat.gold:
         return light
             ? _CatStyle(
+                tileBg: const [Colors.white, Color(0xFFFAFBFD)],
                 border: _ha(const Color(0xFFF59E0B), 0.48),
                 bevel: const Color(0xFFFCD34D),
                 shadow: _ha(const Color(0xFFD97706), 0.16),
@@ -195,16 +197,18 @@ class _Home3dTileState extends State<Home3dTile>
                 sqShadow: _ha(const Color(0xFFD97706), 0.20),
               )
             : _CatStyle(
-                border: _ha(const Color(0xFFFBBF24), 0.46),
-                bevel: const Color(0xFF78350F),
-                shadow: _ha(Colors.black, 0.46),
-                sqBg: const [Color(0xFF78350F), Color(0xFF451A03)],
-                sqBorder: _ha(const Color(0xFFFBBF24), 0.45),
-                sqShadow: _ha(Colors.black, 0.45),
+                tileBg: const [Color(0xFF241E12), Color(0xFF14110A)],
+                border: _ha(const Color(0xFFFFD400), 0.82),
+                bevel: const Color(0xFFD97706),
+                shadow: _ha(const Color(0xFFFACC15), 0.26),
+                sqBg: const [Color(0xFFFFFBEB), Color(0xFFFDE68A)],
+                sqBorder: Colors.white,
+                sqShadow: _ha(const Color(0xFFFACC15), 0.42),
               );
       case _TileCat.teal:
         return light
             ? _CatStyle(
+                tileBg: const [Colors.white, Color(0xFFFAFBFD)],
                 border: _ha(const Color(0xFF10B981), 0.38),
                 bevel: const Color(0xFF6EE7B7),
                 shadow: _ha(const Color(0xFF059669), 0.14),
@@ -213,16 +217,18 @@ class _Home3dTileState extends State<Home3dTile>
                 sqShadow: _ha(const Color(0xFF059669), 0.18),
               )
             : _CatStyle(
-                border: _ha(const Color(0xFF34D399), 0.40),
-                bevel: const Color(0xFF065F46),
-                shadow: _ha(Colors.black, 0.44),
-                sqBg: const [Color(0xFF065F46), Color(0xFF064E3B)],
-                sqBorder: _ha(const Color(0xFF34D399), 0.42),
-                sqShadow: _ha(Colors.black, 0.42),
+                tileBg: const [Color(0xFF0E2623), Color(0xFF081716)],
+                border: _ha(const Color(0xFF34D399), 0.78),
+                bevel: const Color(0xFF059669),
+                shadow: _ha(const Color(0xFF10B981), 0.24),
+                sqBg: const [Color(0xFFECFDF5), Color(0xFFA7F3D0)],
+                sqBorder: Colors.white,
+                sqShadow: _ha(const Color(0xFF34D399), 0.36),
               );
       case _TileCat.violet:
         return light
             ? _CatStyle(
+                tileBg: const [Colors.white, Color(0xFFFAFBFD)],
                 border: _ha(const Color(0xFF8B5CF6), 0.34),
                 bevel: const Color(0xFFC4B5FD),
                 shadow: _ha(const Color(0xFF7C3AED), 0.13),
@@ -231,12 +237,13 @@ class _Home3dTileState extends State<Home3dTile>
                 sqShadow: _ha(const Color(0xFF7C3AED), 0.18),
               )
             : _CatStyle(
-                border: _ha(const Color(0xFFA78BFA), 0.40),
-                bevel: const Color(0xFF4C1D95),
-                shadow: _ha(Colors.black, 0.44),
-                sqBg: const [Color(0xFF4C1D95), Color(0xFF2E1065)],
-                sqBorder: _ha(const Color(0xFFA78BFA), 0.42),
-                sqShadow: _ha(Colors.black, 0.42),
+                tileBg: const [Color(0xFF20163D), Color(0xFF120D26)],
+                border: _ha(const Color(0xFFC4B5FD), 0.78),
+                bevel: const Color(0xFF7C3AED),
+                shadow: _ha(const Color(0xFFA78BFA), 0.26),
+                sqBg: const [Color(0xFFFAF5FF), Color(0xFFDDD6FE)],
+                sqBorder: Colors.white,
+                sqShadow: _ha(const Color(0xFFA78BFA), 0.38),
               );
     }
   }
@@ -254,27 +261,7 @@ class _Home3dTileState extends State<Home3dTile>
       painter: _TileIconPainter(widget.label),
     );
 
-    if (!reduce && _fxCtrl != null && (_isSmartStudy || _isFormulas)) {
-      iconWidget = AnimatedBuilder(
-        animation: _fxCtrl!,
-        builder: (_, child) {
-          final t = _fxCtrl!.value;
-          if (_isSmartStudy) {
-            final wave = math.sin(t * math.pi * 2);
-            return Transform.translate(
-              offset: Offset(wave * 1.2, -wave * 2.2),
-              child: Transform.rotate(angle: wave * 0.06, child: child),
-            );
-          }
-          // Bolt glint pulse near the end of cycle
-          final pulse = (t > 0.76 && t < 0.92)
-              ? math.sin(((t - 0.76) / 0.16) * math.pi)
-              : 0.0;
-          return Transform.scale(scale: 1.0 + pulse * 0.13, child: child);
-        },
-        child: iconWidget,
-      );
-    }
+
 
     final squircle = Container(
       width: 42,
@@ -315,7 +302,7 @@ class _Home3dTileState extends State<Home3dTile>
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      _ha(Colors.white, light ? 0.68 : 0.22),
+                      _ha(Colors.white, light ? 0.68 : 0.55),
                       _ha(Colors.white, 0.0),
                     ],
                   ),
@@ -328,22 +315,50 @@ class _Home3dTileState extends State<Home3dTile>
       ),
     );
 
+    final Widget animatedSquircle = (!reduce && _fxCtrl != null)
+        ? AnimatedBuilder(
+            animation: _fxCtrl!,
+            builder: (_, child) {
+              // Staggered 3.6s slow heartbeat wave across all 15 tiles
+              final p = (_fxCtrl!.value + widget.index * 0.067) % 1.0;
+              double sc = 1.0;
+              double dy = 0.0;
+              if (p < 0.24) {
+                final k = math.sin((p / 0.24) * math.pi * 0.5);
+                sc = 1.0 + 0.09 * k;
+                dy = -2.4 * k;
+              } else if (p < 0.40) {
+                final k = (p - 0.24) / 0.16;
+                sc = 1.09 - 0.08 * k;
+                dy = -2.4 + 2.0 * k;
+              } else if (p < 0.56) {
+                final k = math.sin(((p - 0.40) / 0.16) * math.pi * 0.5);
+                sc = 1.01 + 0.05 * k;
+                dy = -0.4 - 1.2 * k;
+              } else if (p < 0.78) {
+                final k = (p - 0.56) / 0.22;
+                sc = 1.06 - 0.06 * k;
+                dy = -1.6 + 1.6 * k;
+              }
+              return Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(scale: sc, child: child),
+              );
+            },
+            child: squircle,
+          )
+        : squircle;
+
     final tileBody = AnimatedContainer(
       duration: const Duration(milliseconds: 110),
       curve: Curves.easeOutCubic,
       transform: Matrix4.translationValues(0, _pressed ? 2.8 : 0, 0),
       decoration: BoxDecoration(
-        gradient: light
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Colors.white, Color(0xFFFAFBFD)],
-              )
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF161F38), Color(0xFF10182D)],
-              ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: st.tileBg,
+        ),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: st.border, width: 1.45),
         boxShadow: [
@@ -405,7 +420,7 @@ class _Home3dTileState extends State<Home3dTile>
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      squircle,
+                      animatedSquircle,
                       const SizedBox(height: 4),
                       Text(
                         widget.label,

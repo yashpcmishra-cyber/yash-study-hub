@@ -197,19 +197,19 @@ class _FestivalWelcomeCardState extends State<FestivalWelcomeCard>
     if (hr >= 5 && hr < 12) {
       ico = '☀️';
       wish = 'Good Morning';
-      sub = 'Naya din, naya target — aaj ka goal crack karein!';
+      sub = 'New day, new target — crack today\'s goal! | नया दिन, नया लक्ष्य!';
     } else if (hr >= 12 && hr < 17) {
       ico = '🌤️';
       wish = 'Good Afternoon';
-      sub = 'Dopahar ka 15-min revision rank badha deta hai!';
+      sub = 'A 15-min revision boosts your rank! | 15 मिनट रिवीज़न रैंक बढ़ाता है!';
     } else if (hr >= 17 && hr < 22) {
       ico = '🌆';
       wish = 'Good Evening';
-      sub = 'Shaam ka ek Mock Test ya Daily Quiz lagayein!';
+      sub = 'Take a Mock Test or Daily Quiz! | शाम को मॉक टेस्ट या क्विज़ दें!';
     } else {
       ico = '🌙';
       wish = 'Late Night Warrior';
-      sub = 'Shant raat ki mehnat sabse zyada yaad rehti hai!';
+      sub = 'Quiet night study builds toppers! | शांत रात की मेहनत सबसे ज़्यादा याद रहती है!';
     }
 
     return _FestTheme(
