@@ -59,13 +59,6 @@ class _FreeMcqsScreenState extends State<FreeMcqsScreen> {
             return ListView(
               padding: const EdgeInsets.all(14),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
-                  child: Text(
-                    'New tests of 25 MCQs come twice a month (1st and 3rd week, on Monday): Static GK, General Science and General Studies (syllabus-based, Hindi + English), plus the English folder (Banking PO / Clerk pattern, easy to hard). Every test is timed and marked like a Mock Test, with a scorecard and a leaderboard. Tests older than 2 months are removed automatically. Tap ⓘ on a test to see how it was made.',
-                    style: TextStyle(color: AppC.muted, fontSize: 12.5),
-                  ),
-                ),
                 for (final e in index.exams)
                   DepthCard(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -278,12 +271,6 @@ class _FreeMcqSubjectScreenState extends State<_FreeMcqSubjectScreen> {
                                             ),
                                           ))
                                       : null,
-                                ),
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: 'About this test',
-                                  icon: Icon(Icons.info_outline, size: 20, color: AppC.muted),
-                                  onPressed: _openingId == null ? () => _showSources(m) : null,
                                 ),
                                 Icon(Icons.chevron_right, color: AppC.muted),
                               ],
