@@ -1,32 +1,52 @@
 /**
- * Auto-fetches Banking PO / Clerk Quant Mock Tests TWICE A MONTH directly into Firestore `mockTests`
- * under the `Banking PO/Clerk` folder (Homescreen > Mock Tests > Banking PO/Clerk > Quant > 4 Sub-Folders).
+ * Auto-fetches Banking PO / Clerk Mock Tests TWICE A MONTH directly into Firestore `mockTests`
+ * under the single `Banking PO/Clerk 2026` folder (Homescreen > Mock Tests > Banking PO/Clerk 2026):
+ *
+ *   1) Quant (4 sub-folders x 15 bilingual PO-level Qs):
+ *        - Quant / Speed Maths
+ *        - Quant / Arithmetic (includes Variable-Based PO questions)
+ *        - Quant / Advanced Maths
+ *        - Quant / Data Interpretation (3 graph-backed DI sets with PNG chart images)
+ *   2) Reasoning Ability (4 sub-folders x 15 bilingual PO-level Qs):
+ *        - Reasoning Ability / Puzzles & Seating (3 sets x 5 Qs)
+ *        - Reasoning Ability / Syllogism & Inequality
+ *        - Reasoning Ability / Coding, Blood & Direction
+ *        - Reasoning Ability / Input-Output & Critical
+ *   3) English Language (4 sub-folders x 15 PO-level Qs with EN/HI explanations):
+ *        - English Language / Reading Comprehension (3 passages x 5 Qs)
+ *        - English Language / Cloze Test & Fillers
+ *        - English Language / Error & Phrase Replacement
+ *        - English Language / Para Jumbles & Connectors
  *
  * Schedule (fetch-banking-quant-mocks.yml):
- *   - Runs in the 1st and 3rd week of every month (Monday 9:30 AM IST, retries Wed & Fri).
- *   - Generates 4 bilingual tests per run (15 Moderate-to-Hard PO-level questions each):
- *       1) Quant / Speed Maths
- *       2) Quant / Arithmetic  (includes trending Variable-Based PO questions)
- *       3) Quant / Advanced Maths
- *       4) Quant / Data Interpretation  (3 graph-backed DI sets with crisp zoomable PNG chart images)
+ *   - Runs ONLY in the 1st and 3rd week of every month (Monday 9:30 AM IST, retries Wed & Fri for any skipped set).
  *   - Timer & marking: reads Admin Panel saved settings from `appConfig/bankingQuant`
  *     (overridable per run via DURATION_MINUTES / MARKS_PER_QUESTION / NEGATIVE_MARKS),
  *     falling back to 15 minutes, +1 mark, -0.25 negative marking.
- *   - Retention: auto-generated Quant mocks older than 2 months are automatically removed (manual tests are untouched).
+ *   - Retention: auto-generated Banking mocks older than 2 months are automatically removed (manual tests are untouched).
  */
 const core = require("./fetch-free-mcqs.js");
 const { resolveWeek, shiftWeek } = require("./fetch-free-english.js");
 const { weekLabel } = require("./fetch-free-weekly.js");
-const gen = require("./banking-quant-generator.js");
+const quantGen = require("./banking-quant-generator.js");
+const reGen = require("./banking-re-generator.js");
 
 const { callGemini, istDateStr, dateMinusMonths, oneLine, sleep } = core;
-const { QUANT_SUBFOLDERS, QUESTIONS_PER_SUBFOLDER, generateQuantSubfolder } = gen;
+const { QUANT_SUBFOLDERS, QUESTIONS_PER_SUBFOLDER, generateQuantSubfolder } = quantGen;
+const { REASONING_SUBFOLDERS, ENGLISH_SUBFOLDERS, generateReasoningOrEnglishSubfolder } = reGen;
 
-const DEFAULT_FOLDER_NAME = process.env.QUANT_FOLDER_NAME || "Banking PO/Clerk";
+const ALL_SUBFOLDERS = [
+  ...QUANT_SUBFOLDERS.map((s) => ({ ...s, subjectGroup: "quant", autoSource: "banking_quant" })),
+  ...REASONING_SUBFOLDERS,
+  ...ENGLISH_SUBFOLDERS,
+];
+
+const DEFAULT_FOLDER_NAME = process.env.BANKING_FOLDER_NAME || process.env.QUANT_FOLDER_NAME || "Banking PO/Clerk 2026";
 const KEEP_MONTHS = process.env.QUANT_KEEP_MONTHS !== undefined ? Number(process.env.QUANT_KEEP_MONTHS) : 2;
 const PREVIOUS_WEEKS = 6;
 const PAUSE_BETWEEN_TESTS_MS = 4000;
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const AUTO_SOURCES = ["banking_quant", "banking_reasoning", "banking_english"];
 
 const DEFAULT_SETTINGS = {
   durationMinutes: 15,
@@ -34,7 +54,10 @@ const DEFAULT_SETTINGS = {
   negativeMarks: 0.25,
 };
 
-const docIdFor = (subfolderId, weekKey) => `auto_banking_quant_${subfolderId}_${weekKey}`;
+const docIdFor = (subfolderId, weekKey, subjectGroup = "quant") =>
+  subjectGroup === "quant"
+    ? `auto_banking_quant_${subfolderId}_${weekKey}`
+    : `auto_banking_${subfolderId}_${weekKey}`;
 
 /** Parses optional numeric env override; returns null when blank or invalid. */
 function parseOptionalNumber(raw, { min = 0, max = 1000, integer = false } = {}) {
@@ -83,30 +106,36 @@ function formatTestTitle(subfolderName, week) {
   return `${subfolderName} · Week ${wNum} · ${range}`;
 }
 
-/** Finds the existing free "Banking PO/Clerk" folder in mockTestFolders (or creates it if missing). */
+/**
+ * ALWAYS locks onto the single existing free "Banking PO/Clerk 2026" folder (or any "Banking PO/Clerk*" folder)
+ * so duplicate Banking PO/Clerk folders are never created.
+ */
 async function ensureBankingFolder(db, admin, folderName = DEFAULT_FOLDER_NAME) {
-  const targetKey = folderName.trim().toLowerCase();
+  const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const targetKey = norm(folderName);
+  const baseKey = "banking po/clerk";
   const snap = await db.collection("mockTestFolders").get();
-  const freeMatches = [];
-  const anyMatches = [];
+
+  const exactFree = [];
+  const exactAny = [];
+  const prefixFree = [];
+  const prefixAny = [];
 
   for (const doc of snap.docs) {
     const data = doc.data() || {};
-    const name = String(data.examName || "").trim().toLowerCase();
+    const name = norm(data.examName);
+    const isFree = !Array.isArray(data.batchIds) || data.batchIds.length === 0;
     if (name === targetKey) {
-      const batchIds = Array.isArray(data.batchIds) ? data.batchIds : [];
-      if (batchIds.length === 0) freeMatches.push(doc);
-      else anyMatches.push(doc);
+      (isFree ? exactFree : exactAny).push(doc);
+    } else if (name.startsWith(baseKey) || name.replace(/\s*\/\s*/g, "/").startsWith(baseKey)) {
+      (isFree ? prefixFree : prefixAny).push(doc);
     }
   }
 
-  if (freeMatches.length) {
-    console.log(`Found FREE Mock Tests folder "${folderName}" (id=${freeMatches[0].id}).`);
-    return freeMatches[0].id;
-  }
-  if (anyMatches.length) {
-    console.log(`Found Mock Tests folder "${folderName}" (id=${anyMatches[0].id}).`);
-    return anyMatches[0].id;
+  const pick = exactFree[0] || prefixFree[0] || exactAny[0] || prefixAny[0];
+  if (pick) {
+    console.log(`Locked onto existing Mock Tests folder "${pick.data().examName}" (id=${pick.id}).`);
+    return pick.id;
   }
 
   const ref = await db.collection("mockTestFolders").add({
@@ -118,31 +147,36 @@ async function ensureBankingFolder(db, admin, folderName = DEFAULT_FOLDER_NAME) 
   return ref.id;
 }
 
-/** Deletes only auto-generated Banking Quant mocks older than KEEP_MONTHS (manual tests untouched). */
+/** Deletes only auto-generated Banking mocks (Quant, Reasoning, English) older than KEEP_MONTHS. */
 async function purgeOldQuantMocks(db) {
   if (!KEEP_MONTHS || KEEP_MONTHS <= 0) return 0;
   const cutoff = dateMinusMonths(istDateStr(0), KEEP_MONTHS);
-  const snap = await db.collection("mockTests").where("autoSource", "==", "banking_quant").get();
-  const stale = snap.docs.filter((d) => {
-    const start = String((d.data() || {}).periodStart || "");
-    return start && start < cutoff;
-  });
-  for (let i = 0; i < stale.length; i += 400) {
-    const batch = db.batch();
-    stale.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-    await batch.commit();
+  let totalDeleted = 0;
+
+  for (const srcTag of AUTO_SOURCES) {
+    const snap = await db.collection("mockTests").where("autoSource", "==", srcTag).get();
+    const stale = snap.docs.filter((d) => {
+      const start = String((d.data() || {}).periodStart || "");
+      return start && start < cutoff;
+    });
+    for (let i = 0; i < stale.length; i += 400) {
+      const batch = db.batch();
+      stale.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    if (stale.length) {
+      totalDeleted += stale.length;
+      console.log(`Deleted ${stale.length} ${srcTag} mock(s) older than ${cutoff}: ${stale.map((d) => d.id).join(", ")}`);
+    }
   }
-  if (stale.length) {
-    console.log(`Deleted ${stale.length} auto Banking Quant mock(s) older than ${cutoff}: ${stale.map((d) => d.id).join(", ")}`);
-  }
-  return stale.length;
+  return totalDeleted;
 }
 
 /** Reads previous 6 weeks' question texts for one sub-folder to avoid repeats. */
-async function loadPreviousTexts(db, subfolderId, week) {
+async function loadPreviousTexts(db, subfolder, week) {
   const refs = [];
   for (let k = 1; k <= PREVIOUS_WEEKS; k++) {
-    refs.push(db.collection("mockTests").doc(docIdFor(subfolderId, shiftWeek(week, -k).weekKey)));
+    refs.push(db.collection("mockTests").doc(docIdFor(subfolder.id, shiftWeek(week, -k).weekKey, subfolder.subjectGroup)));
   }
   const snaps = await db.getAll(...refs);
   const out = [];
@@ -170,27 +204,35 @@ async function main() {
 
   const force = process.env.FORCE === "true";
   const notify = process.env.QUANT_NOTIFY !== "false";
+  const onlySubj = String(process.env.ONLY_SUBJECT || "").trim().toLowerCase();
   const onlySub = String(process.env.ONLY_SUBFOLDER || "").trim().toLowerCase();
   const label = weekLabel(week);
   const settings = await loadTestSettings(db);
 
   console.log(
-    `Building Banking PO/Clerk Quant Mocks for ${week.weekKey} (${week.periodStart} to ${week.periodEnd}) | ` +
+    `Building Banking PO/Clerk 2026 Mocks (Quant + Reasoning Ability + English Language) for ${week.weekKey} (${week.periodStart} to ${week.periodEnd}) | ` +
       `Settings: ${settings.durationMinutes} min, +${settings.marksPerQuestion} / -${settings.negativeMarks}.`
   );
 
-  // 0) Retention cleanup (only auto-generated Banking Quant mocks older than KEEP_MONTHS).
+  // 0) Retention cleanup (only auto-generated Banking mocks older than KEEP_MONTHS).
   await purgeOldQuantMocks(db);
 
-  // 1) Resolve target Mock Tests folder ("Banking PO/Clerk").
+  // 1) Resolve locked target Mock Tests folder ("Banking PO/Clerk 2026").
   const folderId = await ensureBankingFolder(db, admin);
 
   // 2) Select sub-folders to build.
-  const targets = onlySub
-    ? QUANT_SUBFOLDERS.filter((s) => s.id === onlySub)
-    : QUANT_SUBFOLDERS;
+  let targets = ALL_SUBFOLDERS;
+  if (onlySubj) {
+    targets = targets.filter((s) => s.subjectGroup === onlySubj);
+  }
+  if (onlySub) {
+    targets = targets.filter((s) => s.id === onlySub);
+  }
   if (!targets.length) {
-    console.error(`Unknown ONLY_SUBFOLDER="${onlySub}". Use one of: ${QUANT_SUBFOLDERS.map((s) => s.id).join(", ")}`);
+    console.error(
+      `No matching targets for ONLY_SUBJECT="${onlySubj}", ONLY_SUBFOLDER="${onlySub}". ` +
+        `Subjects: quant, reasoning, english. Subfolders: ${ALL_SUBFOLDERS.map((s) => s.id).join(", ")}`
+    );
     process.exit(1);
   }
 
@@ -198,7 +240,7 @@ async function main() {
   let failed = 0;
 
   for (const sub of targets) {
-    const id = docIdFor(sub.id, week.weekKey);
+    const id = docIdFor(sub.id, week.weekKey, sub.subjectGroup);
     const ref = db.collection("mockTests").doc(id);
     if (!force) {
       const snap = await ref.get();
@@ -214,17 +256,27 @@ async function main() {
       continue;
     }
 
-    console.log(`${id} (${sub.subject}): generating ${QUESTIONS_PER_SUBFOLDER} bilingual PO-level questions...`);
-    const previous = await loadPreviousTexts(db, sub.id, week);
-    const questions = await generateQuantSubfolder({
-      subfolder: sub,
-      periodKey: week.weekKey,
-      periodLabel: label,
-      previous,
-      key: GEMINI_KEY,
-      callGemini,
-      imageToken: IMAGE_TOKEN,
-    });
+    console.log(`${id} (${sub.subject}): generating ${QUESTIONS_PER_SUBFOLDER} PO/Clerk-level questions...`);
+    const previous = await loadPreviousTexts(db, sub, week);
+    const questions =
+      sub.subjectGroup === "quant"
+        ? await generateQuantSubfolder({
+            subfolder: sub,
+            periodKey: week.weekKey,
+            periodLabel: label,
+            previous,
+            key: GEMINI_KEY,
+            callGemini,
+            imageToken: IMAGE_TOKEN,
+          })
+        : await generateReasoningOrEnglishSubfolder({
+            subfolder: sub,
+            periodKey: week.weekKey,
+            periodLabel: label,
+            previous,
+            key: GEMINI_KEY,
+            callGemini,
+          });
 
     if (questions.length < QUESTIONS_PER_SUBFOLDER) {
       failed++;
@@ -242,16 +294,16 @@ async function main() {
       negativeMarks: settings.negativeMarks,
       questions,
       autoGenerated: true,
-      autoSource: "banking_quant",
+      autoSource: sub.autoSource,
       subfolderId: sub.id,
       weekKey: week.weekKey,
       periodStart: week.periodStart,
       periodEnd: week.periodEnd,
-      level: "Moderate to Hard (Banking PO)",
+      level: "Moderate to Hard (Banking PO/Clerk)",
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     newTests++;
-    console.log(`${id}: published (${questions.length} verified bilingual questions).`);
+    console.log(`${id}: published (${questions.length} verified questions into folder ${folderId}).`);
     await sleep(PAUSE_BETWEEN_TESTS_MS);
   }
 
@@ -270,23 +322,33 @@ async function main() {
     if (notify) {
       try {
         await db.collection("notifications").add({
-          title: "🧮 New Banking PO Quant Mocks! / नए Banking PO Quant मॉक्स!",
-          body: "New Moderate-to-Hard Speed Maths, Arithmetic (Variable-Based), Advanced Maths & Graph DI mocks (15 Qs each) are live in Mock Tests > Banking PO/Clerk > Quant.",
+          title: "📝 New Banking PO/Clerk Mocks! / नए Banking PO/Clerk मॉक्स!",
+          body: "New Quant, Reasoning Ability & English Language PO/Clerk mocks (15 Qs each) are live in Mock Tests > Banking PO/Clerk 2026.",
           sent: false,
           sentAt: admin.firestore.FieldValue.serverTimestamp(),
         });
-        console.log("Queued Banking PO Quant push notification.");
+        console.log("Queued Banking PO/Clerk push notification.");
       } catch (err) {
         console.warn("Notification skipped:", err.message);
       }
     }
   }
 
-  console.log(`Done: ${newTests} new Quant mock(s) published for ${week.weekKey}, ${failed} failed.`);
+  console.log(`Done: ${newTests} new Banking mock(s) published for ${week.weekKey}, ${failed} failed.`);
   return failed;
 }
 
-module.exports = { docIdFor, formatTestTitle, ensureBankingFolder, purgeOldQuantMocks, loadTestSettings, parseOptionalNumber, DEFAULT_SETTINGS };
+module.exports = {
+  ALL_SUBFOLDERS,
+  docIdFor,
+  formatTestTitle,
+  ensureBankingFolder,
+  purgeOldQuantMocks,
+  loadTestSettings,
+  parseOptionalNumber,
+  DEFAULT_FOLDER_NAME,
+  DEFAULT_SETTINGS,
+};
 
 if (require.main === module) {
   main()
