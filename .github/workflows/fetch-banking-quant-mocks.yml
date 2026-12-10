@@ -1,8 +1,8 @@
-name: Banking PO/Clerk Quant Mocks twice a month (free, Gemini)
+name: Banking PO/Clerk Mocks twice a month - Quant, Reasoning & English (free, Gemini)
 
 on:
   schedule:
-    - cron: '0 4 * * 1'   # Monday 9:30 AM IST - builds 4 Banking PO Quant sets (1st and 3rd week of the month only, see "gate" below)
+    - cron: '0 4 * * 1'   # Monday 9:30 AM IST - builds Banking PO/Clerk 2026 mocks (1st and 3rd week of the month ONLY, see "gate" below)
     - cron: '0 4 * * 3'   # Wednesday - retry inside a build week (sub-folders that already exist are skipped)
     - cron: '0 4 * * 5'   # Friday - second retry inside a build week
   workflow_dispatch:
@@ -15,8 +15,12 @@ on:
         description: 'Rebuild tests that already exist (true/false)'
         required: false
         default: 'false'
+      only_subject:
+        description: 'Optional: quant | reasoning | english (blank = all 3 subjects)'
+        required: false
+        default: ''
       only_subfolder:
-        description: 'Optional: speed_maths | arithmetic | advanced_maths | data_interpretation (blank = all 4)'
+        description: 'Optional sub-folder id (blank = all selected subject sub-folders)'
         required: false
         default: ''
       duration_minutes:
@@ -37,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # TWICE A MONTH: the schedule fires every Mon/Wed/Fri, but the build only runs in the 1st and the 3rd week of the month
+  # TWICE A MONTH ONLY: the schedule fires Mon/Wed/Fri, but the build runs ONLY in the 1st and 3rd week of every month
   # (the week whose Monday falls on the 1st-7th or the 15th-21st, India time). Every other week this small job says
   # "skip" and nothing is read or written. "Run workflow" by hand always builds.
   gate:
@@ -64,14 +68,14 @@ jobs:
             echo "$today: week starting on day $monday_dom is a build week (1st or 3rd week of the month)."
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "$today: week starting on day $monday_dom is not a build week. Skipping (Quant mocks are made twice a month)."
+            echo "$today: week starting on day $monday_dom is not a build week. Skipping (Banking mocks are made twice a month)."
           fi
 
   build:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -91,9 +95,10 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           IMAGE_UPLOAD_TOKEN: ${{ secrets.IMAGE_UPLOAD_TOKEN }}
-          WEEK: ${{ github.event.inputs.week }}
-          FORCE: ${{ github.event.inputs.force }}
-          ONLY_SUBFOLDER: ${{ github.event.inputs.only_subfolder }}
-          DURATION_MINUTES: ${{ github.event.inputs.duration_minutes }}
-          MARKS_PER_QUESTION: ${{ github.event.inputs.marks_per_question }}
-          NEGATIVE_MARKS: ${{ github.event.inputs.negative_marks }}
+          WEEK: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.week || '' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force || 'false' }}
+          ONLY_SUBJECT: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.only_subject || '' }}
+          ONLY_SUBFOLDER: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.only_subfolder || '' }}
+          DURATION_MINUTES: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.duration_minutes || '' }}
+          MARKS_PER_QUESTION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.marks_per_question || '' }}
+          NEGATIVE_MARKS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.negative_marks || '' }}
