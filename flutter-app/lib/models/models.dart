@@ -492,8 +492,18 @@ class AccessGrantModel {
 class AccessCheck {
   final bool granted;
   final bool expired;
+  final bool revoked;
   final DateTime? expiresAt; // null = lifetime, or not known
-  const AccessCheck({this.granted = false, this.expired = false, this.expiresAt});
+  final int? revokedAtMs;
+  final int? grantedAtMs;
+  const AccessCheck({
+    this.granted = false,
+    this.expired = false,
+    this.revoked = false,
+    this.expiresAt,
+    this.revokedAtMs,
+    this.grantedAtMs,
+  });
 }
 
 /// What the admin gets back after granting access: the code to share, and
