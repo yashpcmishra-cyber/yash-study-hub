@@ -38,6 +38,7 @@ class _MyCourseScreenState extends State<MyCourseScreen> {
     if (!force && key == _checkedKey) return;
     _checkedKey = key;
     final ids = await _fs.grantedBatchIds(_email, batches.map((b) => b.id).toList());
+    await _fs.markMyCourseGrantSeen(_email);
     if (mounted) setState(() => _granted = ids);
   }
 

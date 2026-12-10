@@ -83,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _studentName = ''; // for the Smart Greeting card
   int _themeSpinTurns = 0;
   bool _quizDoneToday = false; // red dot on the Daily Quiz tile until today's quiz is played
+  bool _myCourseUnread = false; // red dot on My Course tile when a paid batch is granted
   Map<String, dynamic>? _resumeData;
   List<RecentItem> _recentItems = const <RecentItem>[];
 
@@ -211,11 +212,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _seenReplies = seen);
   }
 
+  Future<void> _checkMyCourseDot({bool refresh = false}) async {
+    final email = (FirebaseAuth.instance.currentUser?.email ?? '').trim();
+    if (email.isEmpty) return;
+    final unread = await _fs.hasUnreadMyCourseGrant(email, refresh: refresh);
+    if (mounted && unread != _myCourseUnread) setState(() => _myCourseUnread = unread);
+  }
+
   @override
   void initState() {
     super.initState();
     _initStreams();
     _loadSeen();
+    _checkMyCourseDot(refresh: true);
     ContentSeenStore.seen.addListener(_onSeenChanged);
     ContentSeenStore.load();
     // Remote Config badle (feature on/off) to tiles dobara bane.
@@ -268,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) _fs.pingAppActive(uid);
+    _checkMyCourseDot(refresh: true);
   }
 
   Future<bool> _checkWelcomeModal() async {
@@ -842,7 +852,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               },
               dot: ContentSeenStore.unread('batches', upd?.batches),
             ),
-          _quickAccessCard('📖', 'My Course', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCourseScreen()))),
+          _quickAccessCard(
+            '📖',
+            'My Course',
+            () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCourseScreen()));
+              _checkMyCourseDot();
+            },
+            dot: _myCourseUnread,
+          ),
           StreamBuilder<List<QueryModel>>(
             stream: _myQueriesStream,
             builder: (context, qSnap) => _quickAccessCard(
