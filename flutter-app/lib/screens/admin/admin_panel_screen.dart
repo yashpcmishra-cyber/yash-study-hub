@@ -1078,42 +1078,62 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> with SingleTickerPr
                   );
                 }
                 return Column(
-                  children: requests
-                      .map((r) => DepthCard(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              title: Text(
-                                r.studentName.isNotEmpty ? '${r.studentName} (${r.studentEmail})' : r.studentEmail,
-                                style: TextStyle(color: AppC.text, fontSize: 13),
-                              ),
-                              subtitle: Text(
-                                r.studentPhone.isNotEmpty ? '${r.batchTitle} \u2022 \u{1F4F1} ${r.studentPhone}' : '${r.batchTitle} \u2022 (no phone/WhatsApp number given)',
-                                style: TextStyle(color: AppC.muted, fontSize: 12),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Grant access',
-                                    icon: Icon(Icons.check_circle, color: AppC.greenDeep),
-                                    onPressed: () => _grant(r.studentEmail, r.batchId, phone: r.studentPhone, months: _batchValidityFor(batches, r.batchId)),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Dismiss (payment not received)',
-                                    icon: Icon(Icons.close, color: AppC.red),
-                                    onPressed: () async {
-                                      try {
-                                        await _fs.dismissAccessRequest(r.id);
-                                      } catch (e) {
-                                        _snack('Could not dismiss: $e');
-                                      }
-                                    },
-                                  ),
-                                ],
+                  children: requests.map((r) {
+                    final ph = r.studentPhone.trim();
+                    final isUtr = RegExp(r'^UTR-\d{4}$', caseSensitive: false).hasMatch(ph);
+                    final isOrd = RegExp(r'^YSH-\d{4,}$', caseSensitive: false).hasMatch(ph);
+                    final isAuto = isUtr || isOrd;
+                    final refLabel = isUtr
+                        ? '\u{1F9FE} UTR: ...${ph.substring(4)}'
+                        : (isOrd ? '\u{1F9FE} $ph' : (ph.isNotEmpty ? '\u{1F4F1} $ph' : '(no UTR/phone)'));
+                    return DepthCard(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(
+                          r.studentName.isNotEmpty ? '${r.studentName} (${r.studentEmail})' : r.studentEmail,
+                          style: TextStyle(color: AppC.text, fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          '${r.batchTitle} \u2022 $refLabel',
+                          style: TextStyle(color: isAuto ? AppC.accent : AppC.muted, fontSize: 12, fontWeight: isAuto ? FontWeight.w600 : FontWeight.normal),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Grant access',
+                              icon: Icon(Icons.check_circle, color: AppC.greenDeep),
+                              onPressed: () => _grant(
+                                r.studentEmail,
+                                r.batchId,
+                                phone: isAuto ? '' : r.studentPhone,
+                                months: _batchValidityFor(batches, r.batchId),
+                                requireCode: !isAuto,
                               ),
                             ),
-                          ))
-                      .toList(),
+                            IconButton(
+                              tooltip: 'Dismiss (payment not received)',
+                              icon: Icon(Icons.close, color: AppC.red),
+                              onPressed: () async {
+                                final ok = await _confirm(
+                                  'Dismiss payment request?',
+                                  'Dismiss this payment request? / क्या इस पेमेंट रिक्वेस्ट को हटा दें?',
+                                  action: 'Dismiss',
+                                );
+                                if (!ok) return;
+                                try {
+                                  await _fs.dismissAccessRequest(r.id);
+                                  _snack('Request dismissed');
+                                } catch (e) {
+                                  _snack('Could not dismiss: $e');
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 );
               },
             ),
