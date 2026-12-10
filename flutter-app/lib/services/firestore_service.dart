@@ -645,22 +645,26 @@ class FirestoreService {
       final id = '${email.trim().toLowerCase()}_$batchId';
       final doc = await _db.collection('batchAccess').doc(id).get().timeout(const Duration(seconds: 12));
       final data = doc.data();
-      if (!doc.exists || data == null || data['status'] != 'granted') return const AccessCheck();
-      // The access code IS required: the admin gives it to the student after
-      // verifying the payment. A granted record alone is not enough — without
-      // the right code (empty / wrong) nothing is unlocked and nothing about
-      // the record (e.g. its expiry) is revealed.
-      // EXCEPTION: a grant the admin made by hand ("Manual grant") is saved
-      // with codeRequired == false — the student's email alone is enough.
-      // Every other grant (also all older ones) still needs the code.
+      if (!doc.exists || data == null) return const AccessCheck();
+      final status = (data['status'] ?? '').toString();
+      if (status == 'revoked' || status == 'dismissed') {
+        final rTs = (data['revokedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+        final dTs = (data['dismissedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+        final rt = rTs > dTs ? rTs : dTs;
+        return AccessCheck(revoked: true, revokedAtMs: rt > 0 ? rt : null);
+      }
+      if (status != 'granted') return const AccessCheck();
+      // Grants made via 4-digit UTR or Manual grant have codeRequired == false,
+      // so the logged-in email unlocks automatically without an access code.
       final codeRequired = data['codeRequired'] != false;
       if (codeRequired) {
         final savedCode = (data['accessCode'] ?? '').toString().trim();
         if (savedCode.isEmpty || savedCode != code.trim()) return const AccessCheck();
       }
       final exp = (data['expiresAt'] as Timestamp?)?.toDate();
+      final gt = (data['grantedAt'] as Timestamp?)?.millisecondsSinceEpoch;
       if (exp != null && !DateTime.now().isBefore(exp)) return AccessCheck(expired: true, expiresAt: exp);
-      return AccessCheck(granted: true, expiresAt: exp);
+      return AccessCheck(granted: true, expiresAt: exp, grantedAtMs: gt ?? 1);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') return const AccessCheck(expired: true);
       rethrow;
@@ -754,7 +758,7 @@ class FirestoreService {
   Future<void> revokeAccess(String email, String batchId) => _db
       .collection('batchAccess')
       .doc('${email.trim().toLowerCase()}_$batchId')
-      .set({'status': 'revoked'}, SetOptions(merge: true));
+      .set({'status': 'revoked', 'revokedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
 
   // For the "✅ Unlocked" badge on the Batches list only — NOT a security
   // check (that stays in hasAccess/BatchDetailScreen exactly as before).
@@ -767,6 +771,7 @@ class FirestoreService {
     final clean = email.trim().toLowerCase();
     if (clean.isEmpty || batchIds.isEmpty) return const <String>{};
     final out = <String>{};
+    final tokens = <String>[];
     final prefs = await SharedPreferences.getInstance();
     await Future.wait(batchIds.map((id) async {
       try {
@@ -774,19 +779,21 @@ class FirestoreService {
         final data = doc.data();
         final exp = (data?['expiresAt'] as Timestamp?)?.toDate();
         final expired = exp != null && !DateTime.now().isBefore(exp);
-        // Badge only when the student has entered the right code on this phone
-        // (a manual grant has no code, so it shows the badge straight away).
         final savedCode = (prefs.getString('access_code_$id') ?? '').trim();
         final realCode = (data?['accessCode'] ?? '').toString().trim();
         final codeRequired = data?['codeRequired'] != false;
         final codeOk = codeRequired ? (realCode.isNotEmpty && realCode == savedCode) : true;
         if (data != null && data['status'] == 'granted' && !expired && codeOk) {
           out.add(id);
+          final gt = (data['grantedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 1;
+          tokens.add('$id@$gt');
         }
       } catch (_) {
         // offline / no access doc for this batch — it just won't show the badge
       }
     }));
+    tokens.sort();
+    await prefs.setString('mc_cur_sig_$clean', tokens.join('|'));
     return out;
   }
 
@@ -812,7 +819,47 @@ class FirestoreService {
       .snapshots()
       .map((snap) => snap.docs.map((d) => AccessRequestModel.fromMap(d.id, d.data())).toList());
 
-  Future<void> dismissAccessRequest(String requestId) => _db.collection('accessRequests').doc(requestId).delete();
+  Future<void> dismissAccessRequest(String requestId) async {
+    await _db.collection('accessRequests').doc(requestId).delete();
+    final ref = _db.collection('batchAccess').doc(requestId);
+    final cur = await ref.get();
+    final st = (cur.data()?['status'] ?? '').toString();
+    if (st != 'granted') {
+      await ref.set({'status': 'dismissed', 'dismissedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    }
+  }
+
+  // Homepage "My Course" Red Live Dot: returns true only when the student has
+  // at least one newly granted (or re-granted) paid batch not yet seen in My Course.
+  Future<bool> hasUnreadMyCourseGrant(String email, {bool refresh = false}) async {
+    final clean = email.trim().toLowerCase();
+    if (clean.isEmpty) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (refresh) {
+        final batches = await streamBatches(cache: true).first.timeout(const Duration(seconds: 8));
+        final paidIds = batches.where((b) => b.price > 0).map((b) => b.id).toList();
+        await grantedBatchIds(clean, paidIds);
+      }
+      final cur = prefs.getString('mc_cur_sig_$clean') ?? '';
+      if (cur.isEmpty) return false;
+      final seen = prefs.getString('mc_seen_sig_$clean') ?? '';
+      final seenSet = seen.isEmpty ? <String>{} : seen.split('|').toSet();
+      return cur.split('|').any((t) => t.isNotEmpty && !seenSet.contains(t));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markMyCourseGrantSeen(String email) async {
+    final clean = email.trim().toLowerCase();
+    if (clean.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cur = prefs.getString('mc_cur_sig_$clean') ?? '';
+      await prefs.setString('mc_seen_sig_$clean', cur);
+    } catch (_) {}
+  }
 
   // ---- Install counter (only counting, no personal data) ----
   Future<void> recordInstall(String anonId) => _db.collection('installs').doc(anonId).set(
